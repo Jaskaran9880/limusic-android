@@ -23,6 +23,7 @@ import com.simohypers.limusic.ktorext.dropIdleConnections
 import com.simohypers.limusic.data.di.loader.loadAllModules
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.di.sharedLinkModule
 import com.simohypers.limusic.di.viewModelModule
 import com.simohypers.limusic.service.backup.AutoBackupScheduler
 import com.simohypers.limusic.service.spotify.SpotifyAutoUpdateWorker
@@ -92,7 +93,7 @@ class LimusicApplication :
                     lyricsServer = if (BuildConfig.DEBUG) BuildKonfig.lyricsServer else "",
                 ),
             )
-            loadKoinModules(viewModelModule)
+            loadKoinModules(listOf(sharedLinkModule, viewModelModule))
         }
         // provide custom configuration
         val workConfig =

@@ -59,6 +59,7 @@ import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
+import com.simohypers.limusic.ui.component.SharedLinkPrompt
 import com.simohypers.limusic.ui.component.UpdateBanner
 import com.simohypers.limusic.ui.screen.home.SharePrompt
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
@@ -215,7 +216,7 @@ fun App(
                 when (appPath) {
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
 
@@ -346,7 +347,8 @@ fun App(
                             data.host == "youtu.be" -> path
                             else -> null
                         }?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.setIntent(null)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
                 }
@@ -576,6 +578,8 @@ fun App(
                         isShowNowPlaylistScreen = false
                     }
                 }
+
+                SharedLinkPrompt()
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {
