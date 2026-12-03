@@ -503,6 +503,19 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val sharedLinkAction =
+        settingsDataStore.data.map { preferences ->
+            preferences[SHARED_LINK_ACTION] ?: DataStoreManager.SHARED_LINK_ACTION_ASK
+        }
+
+    override suspend fun setSharedLinkAction(action: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[SHARED_LINK_ACTION] = action
+            }
+        }
+    }
+
     override val equalizerAutoEqProfile: Flow<String> =
         settingsDataStore.data.map { preferences ->
             preferences[EQUALIZER_AUTOEQ_PROFILE] ?: ""
@@ -1328,6 +1341,7 @@ internal class DataStoreManagerImpl(
         val EQUALIZER_BANDS = stringPreferencesKey("equalizer_bands")
         val EQUALIZER_ENABLED = stringPreferencesKey("equalizer_enabled")
         val EQUALIZER_TYPE = stringPreferencesKey("equalizer_type")
+        val SHARED_LINK_ACTION = stringPreferencesKey("shared_link_action")
         val EQUALIZER_PREAMP = stringPreferencesKey("equalizer_preamp")
         val AM_ANIMATED_ARTWORK = stringPreferencesKey("am_animated_artwork")
         val HOME_LIMIT = intPreferencesKey("home_limit")

@@ -380,6 +380,12 @@ import limusic.composeapp.generated.resources.sticky_shuffle
 import limusic.composeapp.generated.resources.sticky_shuffle_hint
 import limusic.composeapp.generated.resources.shuffle_whole_queue
 import limusic.composeapp.generated.resources.shuffle_whole_queue_hint
+import limusic.composeapp.generated.resources.add_to_queue
+import limusic.composeapp.generated.resources.open_song_links
+import limusic.composeapp.generated.resources.open_song_links_info
+import limusic.composeapp.generated.resources.play_next
+import limusic.composeapp.generated.resources.play_now
+import limusic.composeapp.generated.resources.shared_link_ask
 import limusic.composeapp.generated.resources.weekly
 import limusic.composeapp.generated.resources.youtube_account
 
@@ -527,6 +533,7 @@ fun SettingScreen(
     val loggedIn by viewModel.loggedIn.collectAsStateWithLifecycle()
     val equalizerEnabled by viewModel.equalizerEnabled.collectAsStateWithLifecycle()
     val equalizerType by viewModel.equalizerType.collectAsStateWithLifecycle()
+    val sharedLinkAction by viewModel.sharedLinkAction.collectAsStateWithLifecycle()
     val lastfmLoggedIn by viewModel.lastfmLoggedIn.collectAsStateWithLifecycle()
     val lastfmUsername by viewModel.lastfmUsername.collectAsStateWithLifecycle()
     val richPresenceEnabled by viewModel.richPresenceEnabled.collectAsStateWithLifecycle()
@@ -1088,6 +1095,39 @@ fun SettingScreen(
                                 subtitle = stringResource(Res.string.shuffle_whole_queue_hint),
                                 smallSubtitle = true,
                                 switch = (shuffleWholeQueue to { viewModel.setQueueSetting(SHUFFLE_WHOLE_QUEUE_KEY, it) }),
+                            )
+                            val sharedLinkActionLabels =
+                                listOf(
+                                    DataStoreManager.SHARED_LINK_ACTION_ASK to stringResource(Res.string.shared_link_ask),
+                                    DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW to stringResource(Res.string.play_now),
+                                    DataStoreManager.SHARED_LINK_ACTION_PLAY_NEXT to stringResource(Res.string.play_next),
+                                    DataStoreManager.SHARED_LINK_ACTION_ADD_TO_QUEUE to stringResource(Res.string.add_to_queue),
+                                )
+                            SettingItem(
+                                title = stringResource(Res.string.open_song_links),
+                                subtitle = stringResource(Res.string.open_song_links_info),
+                                smallSubtitle = true,
+                                navigates = true,
+                                value = sharedLinkActionLabels.firstOrNull { it.first == sharedLinkAction }?.second ?: "",
+                                onClick = {
+                                    viewModel.setAlertData(
+                                        SettingAlertState(
+                                            title = runBlocking { getString(Res.string.open_song_links) },
+                                            selectOne =
+                                                SettingAlertState.SelectData(
+                                                    listSelect = sharedLinkActionLabels.map { (it.first == sharedLinkAction) to it.second },
+                                                ),
+                                            confirm =
+                                                runBlocking { getString(Res.string.change) } to { state ->
+                                                    val selected = state.selectOne?.getSelected()
+                                                    sharedLinkActionLabels.firstOrNull { it.second == selected }?.first?.let {
+                                                        viewModel.setSharedLinkAction(it)
+                                                    }
+                                                },
+                                            dismiss = runBlocking { getString(Res.string.cancel) },
+                                        ),
+                                    )
+                                },
                             )
                         }
                         SettingGroup(title = stringResource(Res.string.videos)) {

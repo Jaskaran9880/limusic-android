@@ -176,6 +176,14 @@ interface DataStoreManager {
     suspend fun setEqualizerType(type: String)
 
     /**
+     * What an opened song link does while something is playing: one of [SHARED_LINK_ACTION_ASK],
+     * [SHARED_LINK_ACTION_PLAY_NOW], [SHARED_LINK_ACTION_PLAY_NEXT], [SHARED_LINK_ACTION_ADD_TO_QUEUE].
+     */
+    val sharedLinkAction: Flow<String>
+
+    suspend fun setSharedLinkAction(action: String)
+
+    /**
      * The AutoEq profile last imported, as `"<label>\n<comma-separated gains>"`.
      *
      * Label and curve share one key on purpose. The label is only shown while the equalizer still
@@ -502,6 +510,11 @@ interface DataStoreManager {
 
         const val EQUALIZER_TYPE_BUILT_IN = "BUILT_IN"
         const val EQUALIZER_TYPE_SYSTEM = "SYSTEM"
+
+        const val SHARED_LINK_ACTION_ASK = "ASK"
+        const val SHARED_LINK_ACTION_PLAY_NOW = "PLAY_NOW"
+        const val SHARED_LINK_ACTION_PLAY_NEXT = "PLAY_NEXT"
+        const val SHARED_LINK_ACTION_ADD_TO_QUEUE = "ADD_TO_QUEUE"
 
         const val PROXY_TYPE_HTTP = "http"
         const val PROXY_TYPE_SOCKS = "socks"

@@ -1180,6 +1180,19 @@ class SettingsViewModel(
         }
     }
 
+    val sharedLinkAction: StateFlow<String> =
+        dataStoreManager.sharedLinkAction.stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5_000),
+            DataStoreManager.SHARED_LINK_ACTION_ASK,
+        )
+
+    fun setSharedLinkAction(action: String) {
+        viewModelScope.launch {
+            dataStoreManager.setSharedLinkAction(action)
+        }
+    }
+
     private var _equalizerBands: MutableStateFlow<List<Float>> = MutableStateFlow(List(EQUALIZER_BAND_COUNT) { 0f })
     val equalizerBands: StateFlow<List<Float>> = _equalizerBands
 
