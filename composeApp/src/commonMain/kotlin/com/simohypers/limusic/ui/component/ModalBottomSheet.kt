@@ -125,6 +125,8 @@ import com.simohypers.limusic.domain.utils.toListName
 import com.simohypers.limusic.expect.copyToClipboard
 import com.simohypers.limusic.expect.shareUrl
 import com.simohypers.limusic.extension.greyScale
+import com.simohypers.limusic.extension.shimmer
+import com.simohypers.limusic.ui.theme.LocalAppColors
 import com.simohypers.limusic.ui.icon.AccessAlarm
 import com.simohypers.limusic.ui.icon.Add
 import com.simohypers.limusic.ui.icon.AddCircleOutline
@@ -712,11 +714,7 @@ private fun NowPlayingBottomSheetContent(
                     SongMenuHeader(
                         thumbnail = song.thumbnails,
                         title = song.title,
-                        subtitle =
-                            listOfNotNull(
-                                song.listArtists.toListName().connectArtists().takeIf { it.isNotBlank() },
-                                song.album?.name?.takeIf { it.isNotBlank() },
-                            ).joinToString(" • "),
+                        subtitle = songMenuSubtitle(song.listArtists.toListName().connectArtists(), song.album?.name),
                         liked = song.liked,
                         onLike = { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike) },
                     )
@@ -945,15 +943,20 @@ private fun NowPlayingBottomSheetContent(
     }
 }
 
-/** The song at the top of its menu, with Like as a heart at the right instead of a row. */
+/**
+ * The song at the top of its menu, with Like as a heart at the right instead of a row. [loading]
+ * shows a shimmer placeholder; [failed] shows an error icon in place of the cover.
+ */
 @Composable
-private fun SongMenuHeader(
+internal fun SongMenuHeader(
     thumbnail: String?,
     title: String,
     subtitle: String,
     // Null: no heart (a collection's download sheet).
     liked: Boolean?,
     onLike: () -> Unit = {},
+    loading: Boolean = false,
+    failed: Boolean = false,
 ) {
     val colors = rememberSurfaceDarkColors()
     // Flips on the tap; the song's own state catches up once the write lands.
@@ -962,22 +965,52 @@ private fun SongMenuHeader(
         Modifier.fillMaxWidth().padding(start = 20.dp, end = 12.dp, top = 4.dp, bottom = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        AsyncImage(
-            model =
-                ImageRequest
-                    .Builder(LocalPlatformContext.current)
-                    .data(thumbnail)
-                    .diskCachePolicy(CachePolicy.ENABLED)
-                    .diskCacheKey(thumbnail)
-                    .crossfade(550)
-                    .build(),
-            placeholder = rememberHolderPainter(),
-            error = rememberHolderPainter(),
-            contentDescription = null,
-            contentScale = ContentScale.Crop,
-            modifier = Modifier.size(52.dp).clip(rounded(10.dp)),
-        )
+        if (loading || failed) {
+            Box(
+                Modifier
+                    .size(52.dp)
+                    .clip(rounded(10.dp))
+                    .background(LocalAppColors.current.shimmerBackground)
+                    .then(if (loading) Modifier.shimmer() else Modifier),
+                contentAlignment = Alignment.Center,
+            ) {
+                if (failed) {
+                    Icon(LimusicIcons.Error, contentDescription = null, tint = colors.subtitle, modifier = Modifier.size(24.dp))
+                }
+            }
+        } else {
+            AsyncImage(
+                model =
+                    ImageRequest
+                        .Builder(LocalPlatformContext.current)
+                        .data(thumbnail)
+                        .diskCachePolicy(CachePolicy.ENABLED)
+                        .diskCacheKey(thumbnail)
+                        .crossfade(550)
+                        .build(),
+                placeholder = rememberHolderPainter(),
+                error = rememberHolderPainter(),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.size(52.dp).clip(rounded(10.dp)),
+            )
+        }
         Spacer(Modifier.width(12.dp))
+        if (loading) {
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                listOf(0.75f to 16.dp, 0.5f to 14.dp).forEach { (width, height) ->
+                    Box(
+                        Modifier
+                            .fillMaxWidth(width)
+                            .height(height)
+                            .clip(rounded(4.dp))
+                            .background(LocalAppColors.current.shimmerBackground)
+                            .shimmer(),
+                    )
+                }
+            }
+            return@Row
+        }
         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             Text(
                 text = title,
@@ -1007,19 +1040,27 @@ private fun SongMenuHeader(
     }
 }
 
-private class QuickAction(
+/** "Artist • Album", leaving out whichever is blank. */
+internal fun songMenuSubtitle(
+    artists: String?,
+    album: String?,
+): String = listOfNotNull(artists?.takeIf { it.isNotBlank() }, album?.takeIf { it.isNotBlank() }).joinToString(" • ")
+
+internal class QuickAction(
     val icon: ImageVector,
     val label: String,
     // Downloaded: the circle fills with the accent, as a done state.
     val filled: Boolean = false,
+    val enabled: Boolean = true,
     val onClick: () -> Unit,
 )
 
 /** One of the song menu's big actions: the icon in an accent-tinted circle, the label beside it. */
 @Composable
-private fun QuickTile(
+internal fun QuickTile(
     action: QuickAction,
     modifier: Modifier,
+    maxLines: Int = 1,
 ) {
     val colors = rememberSurfaceDarkColors()
     val accent = MaterialTheme.colorScheme.primary
@@ -1028,7 +1069,7 @@ private fun QuickTile(
             .height(56.dp)
             .clip(rounded(16.dp))
             .background(colors.content.copy(alpha = 0.06f))
-            .clickable(onClick = action.onClick)
+            .then(if (action.enabled) Modifier.clickable(onClick = action.onClick) else Modifier.greyScale())
             .padding(horizontal = 10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -1047,8 +1088,8 @@ private fun QuickTile(
         Text(
             action.label,
             style = typo().labelSmall,
-            color = colors.content,
-            maxLines = 1,
+            color = if (action.enabled) colors.content else colors.disabled,
+            maxLines = maxLines,
             overflow = TextOverflow.Ellipsis,
         )
     }
