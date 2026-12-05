@@ -1,5 +1,7 @@
 package com.simohypers.limusic.viewModel
 
+import com.eygraber.uri.Uri
+import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.Config.SONG_CLICK
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.manager.DataStoreManager
@@ -36,13 +38,15 @@ import org.jetbrains.compose.resources.getString
 /**
  * Handles opened song links process-wide, since SharedViewModel is recreated with MainActivity and
  * links from other apps are handled without it. Queueing a song or failing to find it is reported
- * with a toast, like the song menu's Play next and Add to queue. Only call it from the main thread.
+ * with a toast, like the song menu's Play next and Add to queue, or through [backgroundReporter]
+ * while Limusic is off screen. Only call it from the main thread.
  */
 class SharedLinkHandler(
     private val dataStoreManager: DataStoreManager,
     private val songRepository: SongRepository,
     private val streamRepository: StreamRepository,
     private val mediaPlayerHandler: MediaPlayerHandler,
+    private val backgroundReporter: SharedLinkReporter?,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main)
     private val _pending = MutableStateFlow<PendingSharedLink?>(null)
@@ -66,6 +70,14 @@ class SharedLinkHandler(
         action: String,
     ) {
         complete(action, find(videoId))
+    }
+
+    /** [handle] without waiting, for callers that may be gone before the song loads. */
+    fun queue(
+        videoId: String,
+        action: String,
+    ) {
+        scope.launch { handle(videoId, action) }
     }
 
     /** Shows the dialog for [videoId] while its song loads. Returns the pending link's id. */
@@ -120,6 +132,7 @@ class SharedLinkHandler(
     }
 
     private fun report(message: String) {
+        if (backgroundReporter != null && !AppVisible.state.value) return backgroundReporter.report(message)
         showToast(message = message, duration = ToastDuration.Short, gravity = ToastGravity.Bottom)
     }
 
@@ -182,4 +195,20 @@ sealed interface SongLookup {
     ) : SongLookup
 
     data object Failed : SongLookup
+}
+
+/** The video a YouTube song link (youtube.com/watch?v=…, youtu.be/…) points at; null for any other link. */
+fun songLinkVideoId(link: Uri): String? {
+    val path = link.pathSegments.firstOrNull()
+    return when {
+        path in setOf("playlist", "channel", "c") -> null
+        path == "watch" -> link.getQueryParameter("v")
+        link.host == "youtu.be" -> path
+        else -> null
+    }
+}
+
+/** Shows a link's outcome while Limusic is off screen. */
+fun interface SharedLinkReporter {
+    fun report(message: String)
 }

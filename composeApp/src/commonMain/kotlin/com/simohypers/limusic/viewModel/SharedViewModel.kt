@@ -1547,7 +1547,7 @@ data class NowPlayingScreenData(
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
 
 private const val NEW_PLAYLIST_WHERE = "new_playlist_where"
-private const val ARTWORK_COLOR = "artwork_color"
+internal const val ARTWORK_COLOR = "artwork_color"
 private const val FLAT_PROGRESS_BAR = "flat_progress_bar"
 private const val COMPACT_NAV_BAR = "compact_nav_bar"
 private const val BOTTOM_BAR_TABS = "bottom_bar_tabs"
