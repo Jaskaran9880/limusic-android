@@ -21,6 +21,7 @@ import com.simohypers.limusic.common.AppVisible
 import com.simohypers.limusic.common.LOCAL_PLAYLIST_ID
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.data.lastfm.LastfmScrobbler
+import com.simohypers.limusic.data.listenbrainz.ListenbrainzScrobbler
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
@@ -166,6 +167,7 @@ internal class MediaServiceHandlerImpl(
      * and all three actuals for one dependency.
      */
     private val lastfmScrobbler = LastfmScrobbler(dataStoreManager)
+    private val listenbrainzScrobbler = ListenbrainzScrobbler(dataStoreManager)
     override var onUpdateNotification: (List<GenericCommandButton>) -> Unit = {}
     override var showToast: (ToastType) -> Unit = {}
     override var pushPlayerError: (PlayerError) -> Unit = {}
@@ -512,7 +514,10 @@ internal class MediaServiceHandlerImpl(
                 album = track?.album?.name ?: mediaItem.metadata.albumTitle,
                 isVideo = MusicVideoType.isVideoSong(track?.videoType),
             )
-        coroutineScope.launch { lastfmScrobbler.onTrackStarted(scrobbleTrack) }
+        coroutineScope.launch {
+            lastfmScrobbler.onTrackStarted(scrobbleTrack)
+            listenbrainzScrobbler.onTrackStarted(scrobbleTrack)
+        }
         _nowPlayingState.update {
             it.copy(
                 mediaItem = mediaItem,
@@ -776,6 +781,7 @@ internal class MediaServiceHandlerImpl(
                         // half the track or four minutes, so five seconds of granularity is plenty
                         // and the 100ms loop stays as cheap as it was.
                         lastfmScrobbler.onProgress(player.currentPosition)
+                        listenbrainzScrobbler.onProgress(player.currentPosition)
                     }
                     // Once a second, like desktop: Discord's seek check catches a stall that put
                     // playback behind the bar. Only a drift past 2s pushes anything.
@@ -790,6 +796,7 @@ internal class MediaServiceHandlerImpl(
                         player.duration.takeIf { it > 0 && !_controlState.value.isCrossfading }?.let {
                             discord.setDuration(it)
                             lastfmScrobbler.onDuration(it)
+                            listenbrainzScrobbler.onDuration(it)
                         }
                     }
                 }
@@ -1823,7 +1830,10 @@ internal class MediaServiceHandlerImpl(
                 if (player.duration > 0) {
                     discord.setDuration(player.duration)
                     val ms = player.duration
-                    coroutineScope.launch { lastfmScrobbler.onDuration(ms) }
+                    coroutineScope.launch {
+                        lastfmScrobbler.onDuration(ms)
+                        listenbrainzScrobbler.onDuration(ms)
+                    }
                 }
             }
 
@@ -1928,7 +1938,13 @@ internal class MediaServiceHandlerImpl(
         // Launched: now-playing is a network round trip. Main is a single queue, so these keep their
         // order with the start and the length reported around them.
         coroutineScope.launch {
-            if (restart) lastfmScrobbler.onTrackStarted(scrobbleTrack, restart = true) else lastfmScrobbler.updateTrack(scrobbleTrack)
+            if (restart) {
+                lastfmScrobbler.onTrackStarted(scrobbleTrack, restart = true)
+                listenbrainzScrobbler.onTrackStarted(scrobbleTrack, restart = true)
+            } else {
+                lastfmScrobbler.updateTrack(scrobbleTrack)
+                listenbrainzScrobbler.updateTrack(scrobbleTrack)
+            }
         }
         val track =
             DiscordTrack(

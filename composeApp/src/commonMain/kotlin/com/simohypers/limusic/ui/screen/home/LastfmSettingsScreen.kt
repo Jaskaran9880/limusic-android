@@ -322,7 +322,7 @@ fun LastfmSettingsScreen(
     SettingAlertDialog(viewModel)
 }
 
-private const val NEW_RULE = -1
+internal const val NEW_RULE = -1
 
 private val FIELDS =
     mapOf(
@@ -349,7 +349,7 @@ private fun presetOf(rule: ScrobbleRule): ScrobblePreset? = SCROBBLE_PRESETS.fir
  * losing it.
  */
 @Composable
-private fun Rules(
+internal fun Rules(
     cfg: ScrobbleConfig,
     track: ScrobbleTrack,
     onAdd: () -> Unit,
@@ -409,7 +409,7 @@ private fun Pill(text: String) {
 
 /** "Add rule": desktop's presets, one tap each, or a blank rule to write. */
 @Composable
-private fun PresetSheet(
+internal fun PresetSheet(
     cfg: ScrobbleConfig,
     onPick: (ScrobbleRule) -> Unit,
     onBlank: () -> Unit,
@@ -457,7 +457,7 @@ private fun PresetSheet(
  * rule alone makes of the playing track, so a pattern can be tried before it goes live.
  */
 @Composable
-private fun RuleSheet(
+internal fun RuleSheet(
     rule: ScrobbleRule,
     isNew: Boolean,
     track: ScrobbleTrack,
@@ -624,7 +624,7 @@ private fun grouped(n: Long): String =
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NowScrobbling(
+internal fun NowScrobbling(
     track: ScrobbleTrack,
     thumbnail: String?,
     live: Boolean,
@@ -785,7 +785,7 @@ private fun clockOf(sec: Double): String {
 
 /** A setting slider that saves when the finger lifts, not on every step of the drag. */
 @Composable
-private fun SliderRow(
+internal fun SliderRow(
     title: String,
     value: Int,
     range: IntRange,

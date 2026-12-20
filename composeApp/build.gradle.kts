@@ -104,6 +104,7 @@ kotlin {
             // `api` rather than `implementation` so :androidApp can hand it the credentials from
             // BuildKonfig at startup.
             api(projects.lastfm)
+            api(projects.listenbrainz)
 
             // Navigation Compose
             implementation(libs.navigation.compose)

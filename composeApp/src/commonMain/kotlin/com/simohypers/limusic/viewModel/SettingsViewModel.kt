@@ -43,6 +43,11 @@ import com.simohypers.limusic.lastfm.LASTFM_CONFIG_KEY
 import com.simohypers.limusic.lastfm.LastfmProfile
 import com.simohypers.limusic.lastfm.profile
 import com.simohypers.limusic.lastfm.ScrobbleConfig
+import com.simohypers.limusic.data.listenbrainz.LISTENBRAINZ_CONFIG_KEY
+import com.simohypers.limusic.listenbrainz.ListenbrainzAuth
+import com.simohypers.limusic.listenbrainz.ListenbrainzProfile
+import com.simohypers.limusic.listenbrainz.getListenbrainzProfile
+import com.simohypers.limusic.listenbrainz.validateListenbrainzToken
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -198,6 +203,18 @@ class SettingsViewModel(
             .map { ScrobbleConfig.parse(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScrobbleConfig())
 
+    private val _listenbrainzUsername = MutableStateFlow("")
+    val listenbrainzUsername: StateFlow<String> = _listenbrainzUsername
+
+    private val _listenbrainzLoggedIn = MutableStateFlow(false)
+    val listenbrainzLoggedIn: StateFlow<Boolean> = _listenbrainzLoggedIn
+
+    val listenbrainzConfig: StateFlow<ScrobbleConfig> =
+        dataStoreManager
+            .getString(LISTENBRAINZ_CONFIG_KEY)
+            .map { ScrobbleConfig.parse(it) }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScrobbleConfig())
+
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
@@ -277,6 +294,7 @@ class SettingsViewModel(
         getDiscordLoggedIn()
         getDiscordRichPresenceEnabled()
         getLastfmSession()
+        getListenbrainzSession()
         getKeepYouTubePlaylistOffline()
         getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
@@ -483,6 +501,50 @@ class SettingsViewModel(
 
     fun setLastfmConfig(config: ScrobbleConfig) {
         viewModelScope.launch { dataStoreManager.putString(LASTFM_CONFIG_KEY, config.toJson()) }
+    }
+
+    private fun getListenbrainzSession() {
+        viewModelScope.launch {
+            dataStoreManager.listenbrainzToken.collect { token ->
+                _listenbrainzLoggedIn.value = token.isNotEmpty()
+            }
+        }
+        viewModelScope.launch {
+            dataStoreManager.listenbrainzUsername.collect { username ->
+                _listenbrainzUsername.value = username
+            }
+        }
+    }
+
+    fun connectListenbrainz(
+        userToken: String,
+        onResult: (ListenbrainzAuth) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val result = validateListenbrainzToken(userToken.trim())
+            if (result is ListenbrainzAuth.Valid) {
+                dataStoreManager.setListenbrainzSession(userToken = userToken.trim(), username = result.username)
+            }
+            onResult(result)
+        }
+    }
+
+    fun logOutListenbrainz() {
+        viewModelScope.launch {
+            dataStoreManager.setListenbrainzSession(userToken = "", username = "")
+        }
+    }
+
+    val listenbrainzUser: StateFlow<String> =
+        dataStoreManager.listenbrainzUsername.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    val listenbrainzProfile: StateFlow<ListenbrainzProfile?> =
+        dataStoreManager.listenbrainzUsername
+            .map { name -> name.takeIf { it.isNotEmpty() }?.let { getListenbrainzProfile(it) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    fun setListenbrainzConfig(config: ScrobbleConfig) {
+        viewModelScope.launch { dataStoreManager.putString(LISTENBRAINZ_CONFIG_KEY, config.toJson()) }
     }
 
     fun logOutDiscord() {
