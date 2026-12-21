@@ -649,47 +649,41 @@ internal class LocalPlaylistRepositoryImpl(
             val movedPair = allPairs[fromIndex]
             val movedVideoId = movedPair.songId
 
-            // Resolve setVideoId of the moved item
-            val movedSetVideoIdEntity = findSetVideoId(movedVideoId, ytPlaylistId)
-            val movedSetVideoId = movedSetVideoIdEntity?.setVideoId ?: run {
-                emit(LocalResource.Error("SetVideoId not found for moved item: $movedVideoId"))
-                return@flow
-            }
-
-            // Resolve the successor (the item that should come AFTER the moved item)
-            // If moving down (fromIndex < toIndex): successor is the item at toIndex + 1 (if exists)
-            // If moving up (fromIndex > toIndex): successor is the item at toIndex
-            val successorVideoId: String? = if (fromIndex < toIndex) {
-                // Moving down: after removal, the successor is at toIndex + 1 in original list
-                allPairs.getOrNull(toIndex + 1)?.songId // null: move to end
-            } else {
-                // Moving up: successor is the item currently at toIndex
-                allPairs[toIndex].songId
-            }
-            // A successor that exists but has no setVideoId must not be sent as null: YouTube reads
-            // a missing successor as "move to the end", so the song would land at the end on YouTube
-            // while the app shows it where the user dropped it.
-            val successorSetVideoId: String? =
-                successorVideoId?.let { videoId ->
-                    findSetVideoId(videoId, ytPlaylistId)?.setVideoId ?: run {
-                        emit(LocalResource.Error("SetVideoId not found for successor item: $videoId"))
-                        return@flow
-                    }
-                }
-
-            // Step 1: Call YouTube API
-            youTube
-                .movePlaylistItem(
-                    playlistId = ytPlaylistId,
-                    setVideoId = movedSetVideoId,
-                    movedSetVideoIdSuccessor = successorSetVideoId,
-                ).onSuccess {
-                    Logger.d(TAG, "moveItemInSyncedPlaylist: YouTube API success, status=$it")
-                }.onFailure { e ->
-                    Logger.e(TAG, "moveItemInSyncedPlaylist: YouTube API failed: ${e.message}")
-                    emit(LocalResource.Error("Failed to reorder on YouTube: ${e.message}"))
+            // A music file from the phone isn't on YouTube: moving it only moves the row here.
+            if (!movedVideoId.isLocalSong()) {
+                // Resolve setVideoId of the moved item
+                val movedSetVideoIdEntity = findSetVideoId(movedVideoId, ytPlaylistId)
+                val movedSetVideoId = movedSetVideoIdEntity?.setVideoId ?: run {
+                    emit(LocalResource.Error("SetVideoId not found for moved item: $movedVideoId"))
                     return@flow
                 }
+
+                val successorVideoId = successorOnYouTube(allPairs.map { it.songId }, fromIndex, toIndex)
+                // A successor that exists but has no setVideoId must not be sent as null: YouTube reads
+                // a missing successor as "move to the end", so the song would land at the end on YouTube
+                // while the app shows it where the user dropped it.
+                val successorSetVideoId: String? =
+                    successorVideoId?.let { videoId ->
+                        findSetVideoId(videoId, ytPlaylistId)?.setVideoId ?: run {
+                            emit(LocalResource.Error("SetVideoId not found for successor item: $videoId"))
+                            return@flow
+                        }
+                    }
+
+                // Step 1: Call YouTube API
+                youTube
+                    .movePlaylistItem(
+                        playlistId = ytPlaylistId,
+                        setVideoId = movedSetVideoId,
+                        movedSetVideoIdSuccessor = successorSetVideoId,
+                    ).onSuccess {
+                        Logger.d(TAG, "moveItemInSyncedPlaylist: YouTube API success, status=$it")
+                    }.onFailure { e ->
+                        Logger.e(TAG, "moveItemInSyncedPlaylist: YouTube API failed: ${e.message}")
+                        emit(LocalResource.Error("Failed to reorder on YouTube: ${e.message}"))
+                        return@flow
+                    }
+            }
 
             // Step 2: Update local DB positions — read, shift and place as one transaction. The API
             // call above stays outside it: a DB lock must never be held while waiting on the network.
@@ -726,3 +720,18 @@ internal class LocalPlaylistRepositoryImpl(
             emit(LocalResource.Success("Position updated"))
         }.flowOn(Dispatchers.IO)
 }
+
+/**
+ * The song that ends up right after the one moved in a synced playlist, null for the end. Music files
+ * from the phone are passed over: YouTube's copy of the playlist doesn't have them.
+ */
+internal fun successorOnYouTube(
+    ids: List<String>,
+    from: Int,
+    to: Int,
+): String? =
+    ids
+        .withIndex()
+        // Moving down, the row at [to] shifts up and the next one follows; moving up, [to] itself does.
+        .firstOrNull { (i, id) -> i >= (if (from < to) to + 1 else to) && i != from && !id.isLocalSong() }
+        ?.value

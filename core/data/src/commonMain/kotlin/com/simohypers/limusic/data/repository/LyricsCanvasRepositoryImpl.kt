@@ -109,7 +109,10 @@ internal class LyricsCanvasRepositoryImpl(
             }
             if (song != null) return@withContext onVideo(videoId, song, title, artist, album, order, now)
             val query = LyricsQuery(videoId, title, artist, album, durationSeconds.takeIf { it > 0 }, searched = videoId.isLocalSong())
-            val sources = order.filter { it.second }.map { it.first }
+            // The two that go by video id have nothing on a file of the phone's own. Left in, their
+            // silence would count as an answer, and a miss be cached while the others were offline.
+            val byId = if (videoId.isLocalSong()) setOf(LyricsSource.YOUTUBE, LyricsSource.LIMUSIC) else emptySet()
+            val sources = order.filter { it.second && it.first !in byId }.map { it.first }
             // Synced beats plain: the first synced answer down the list wins, and only when none is
             // synced does the first plain one. A miss is cached only when some provider answered:
             // a run where all of them merely errored (offline) must not hide lyrics for a day.
