@@ -8,6 +8,8 @@ import limusic.composeapp.generated.resources.spotify_import_notification_matchi
 import limusic.composeapp.generated.resources.spotify_import_stop
 import limusic.composeapp.generated.resources.added_to_queue
 import limusic.composeapp.generated.resources.explicit_content_blocked
+import limusic.composeapp.generated.resources.local_song_stays_here
+import limusic.composeapp.generated.resources.local_song_unplayable
 import limusic.composeapp.generated.resources.ltd_guest_added
 import limusic.composeapp.generated.resources.ltd_user_joined
 import limusic.composeapp.generated.resources.ltd_host_controls
@@ -48,6 +50,14 @@ object ComposeResUtils {
 
             StringType.PLAYBACK_SKIPPED -> {
                 getString(Res.string.playback_skipped, *format)
+            }
+
+            StringType.LOCAL_SONG_UNPLAYABLE -> {
+                getString(Res.string.local_song_unplayable, *format)
+            }
+
+            StringType.LOCAL_SONG_STAYS_HERE -> {
+                getString(Res.string.local_song_stays_here)
             }
 
             StringType.NEW_SINGLES -> {
@@ -105,6 +115,8 @@ object ComposeResUtils {
         TIME_OUT_ERROR,
         PLAYBACK_REFUSED,
         PLAYBACK_SKIPPED,
+        LOCAL_SONG_UNPLAYABLE,
+        LOCAL_SONG_STAYS_HERE,
         NEW_SINGLES,
         NEW_ALBUMS,
         UPDATE_NOTIFICATION_TITLE,

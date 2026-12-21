@@ -51,6 +51,7 @@ import com.simohypers.limusic.ui.icon.DownloadForOffline
 import com.simohypers.limusic.ui.icon.Favorite
 import com.simohypers.limusic.ui.icon.PeopleAlt
 import com.simohypers.limusic.ui.icon.LimusicIcons
+import com.simohypers.limusic.ui.icon.Smartphone
 import com.simohypers.limusic.ui.icon.TrendingUp
 import com.simohypers.limusic.ui.navigation.destination.list.PlaylistDestination
 import com.simohypers.limusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
@@ -60,23 +61,28 @@ import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.artists
+import limusic.composeapp.generated.resources.kicker_on_this_phone
 import limusic.composeapp.generated.resources.library_downloads
 import limusic.composeapp.generated.resources.library_followed_count
 import limusic.composeapp.generated.resources.liked_songs
 import limusic.composeapp.generated.resources.liked_songs_count
+import limusic.composeapp.generated.resources.local_music
 import limusic.composeapp.generated.resources.most_played
 import limusic.composeapp.generated.resources.new_playlist
 import limusic.composeapp.generated.resources.see_all
+import com.simohypers.limusic.domain.data.model.library.LibraryCollectionPreview
 
 /**
  * The four collections at the top of the All tab, two by two: an icon that says what each holds,
- * its count, and the newest artwork fading in from the right. [overview] is null until the first
- * read lands, and the tiles then draw their titles alone.
+ * its count, and the newest artwork fading in from the right. The phone's own music files go under
+ * them, full width, with room for three covers. [overview] and [local] are null until the first read
+ * lands, and the tiles then draw their titles alone.
  */
 @Composable
 fun LibraryTilingBox(
     navController: NavController,
     overview: LibraryOverview?,
+    local: LibraryCollectionPreview?,
     signedIn: Boolean,
     onOpenArtists: () -> Unit,
 ) {
@@ -94,7 +100,7 @@ fun LibraryTilingBox(
                 title = stringResource(Res.string.liked_songs),
                 // Signed in this is YouTube's Liked Music, which the phone's count doesn't know.
                 countText = if (signedIn) null else songs(overview?.favorite?.count),
-                cover = overview?.favorite?.thumbnails?.firstOrNull(),
+                covers = overview?.favorite?.thumbnails.orEmpty().take(1),
                 modifier = Modifier.weight(1f),
             ) {
                 if (signedIn) navController.navigate(PlaylistDestination("LM")) else open(LibraryDynamicPlaylistType.Favorite)
@@ -103,7 +109,7 @@ fun LibraryTilingBox(
                 icon = LimusicIcons.DownloadForOffline,
                 title = stringResource(Res.string.library_downloads),
                 countText = songs(overview?.downloaded?.count),
-                cover = overview?.downloaded?.thumbnails?.firstOrNull(),
+                covers = overview?.downloaded?.thumbnails.orEmpty().take(1),
                 modifier = Modifier.weight(1f),
             ) { open(LibraryDynamicPlaylistType.Downloaded) }
         }
@@ -112,7 +118,7 @@ fun LibraryTilingBox(
                 icon = LimusicIcons.TrendingUp,
                 title = stringResource(Res.string.most_played),
                 countText = songs(overview?.mostPlayed?.count),
-                cover = overview?.mostPlayed?.thumbnails?.firstOrNull(),
+                covers = overview?.mostPlayed?.thumbnails.orEmpty().take(1),
                 modifier = Modifier.weight(1f),
             ) { open(LibraryDynamicPlaylistType.MostPlayed) }
             QuickTile(
@@ -121,11 +127,19 @@ fun LibraryTilingBox(
                 // Signed in the tab lists the account's subscriptions, which the phone's count doesn't know.
                 countText =
                     if (signedIn) null else overview?.followed?.count?.let { pluralStringResource(Res.plurals.library_followed_count, it, it) },
-                cover = overview?.followed?.thumbnails?.firstOrNull(),
+                covers = overview?.followed?.thumbnails.orEmpty().take(1),
                 modifier = Modifier.weight(1f),
                 onClick = onOpenArtists,
             )
         }
+        QuickTile(
+            icon = LimusicIcons.Smartphone,
+            title = stringResource(Res.string.local_music),
+            // No songs yet, or not allowed to look: the line then says what the tile is about.
+            countText = local?.let { songs(it.count.takeIf { n -> n > 0 }) ?: stringResource(Res.string.kicker_on_this_phone) },
+            covers = local?.thumbnails.orEmpty(),
+            modifier = Modifier.fillMaxWidth(),
+        ) { open(LibraryDynamicPlaylistType.Local) }
     }
 }
 
@@ -134,7 +148,7 @@ private fun QuickTile(
     icon: ImageVector,
     title: String,
     countText: String?,
-    cover: String?,
+    covers: List<String>,
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
@@ -147,28 +161,38 @@ private fun QuickTile(
         colors = CardDefaults.cardColors(containerColor = container),
     ) {
         Box(Modifier.fillMaxSize()) {
-            if (cover != null) {
-                AsyncImage(
-                    model =
-                        ImageRequest
-                            .Builder(LocalPlatformContext.current)
-                            .data(cover)
-                            .crossfade(true)
-                            .build(),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
+            if (covers.isNotEmpty()) {
+                // Several covers are clear sooner, or the wash would dim all but the last.
+                val clear = if (covers.size == 1) 1f else 0.5f
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(-CoverBlend),
                     modifier =
                         Modifier
                             .align(Alignment.CenterEnd)
                             .fillMaxHeight()
-                            .fillMaxWidth(0.5f)
+                            .fillMaxWidth(if (covers.size == 1) 0.5f else 0.62f)
                             // The card's own colour washes over the art's left edge, so the
                             // title and count never sit on a busy cover.
                             .drawWithContent {
                                 drawContent()
-                                drawRect(Brush.horizontalGradient(listOf(container, container.copy(alpha = 0.55f), Color.Transparent)))
+                                drawRect(Brush.horizontalGradient(0f to container, clear / 2 to container.copy(alpha = 0.55f), clear to Color.Transparent))
                             },
-                )
+                ) {
+                    // The newest at the right edge, where the art is clearest.
+                    covers.asReversed().forEachIndexed { i, cover ->
+                        AsyncImage(
+                            model =
+                                ImageRequest
+                                    .Builder(LocalPlatformContext.current)
+                                    .data(cover)
+                                    .crossfade(true)
+                                    .build(),
+                            contentDescription = null,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier.weight(1f).fillMaxHeight().then(if (i > 0) Modifier.fadeMask(MeltLeft) else Modifier),
+                        )
+                    }
+                }
             }
             Row(
                 modifier = Modifier.fillMaxSize().padding(horizontal = 12.dp),
@@ -202,6 +226,12 @@ private fun QuickTile(
         }
     }
 }
+
+/** How far a cover lies over the one before it. */
+private val CoverBlend = 36.dp
+
+/** Fades the left third out, so a cover melts into the one it lies over instead of cutting it off. */
+private val MeltLeft = Brush.horizontalGradient(0f to Color.Transparent, 0.35f to Color.Black)
 
 /**
  * A section title in the desktop app's style: the kind's icon (if any) in a softened accent, a bold

@@ -756,32 +756,34 @@ internal fun ExpressiveTrackInfoRow(
                 )
             }
         }
-        Spacer(modifier = Modifier.size(8.dp))
-        val likeBurst = rememberHeartBurstState()
-        FilledIconToggleButton(
-            checked = state.controllerState.isLiked,
-            onCheckedChange = {
-                // Fire on the TAP that likes, never on the state — see HeartBurstState's doc.
-                if (!state.controllerState.isLiked) likeBurst.fire()
-                actions.onUIEvent(UIEvent.ToggleLike)
-            },
-            shape = CircleShape,
-            colors =
-                IconButtonDefaults.filledIconToggleButtonColors(
-                    containerColor = colorScheme.surfaceContainerHigh,
-                    contentColor = colorScheme.onSurfaceVariant,
-                    checkedContainerColor = colorScheme.primaryContainer,
-                    checkedContentColor = colorScheme.onPrimaryContainer,
-                ),
-            // The burst draws outside the 48dp bounds; the button's own shape clip is internal
-            // (on its Surface), so sparks fired from this outer modifier are not trimmed.
-            modifier = Modifier.size(48.dp).heartBurst(likeBurst),
-        ) {
-            Crossfade(targetState = state.controllerState.isLiked) { liked ->
-                Icon(
-                    imageVector = if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                    contentDescription = "",
-                )
+        if (!state.controllerState.isLocalSong) {
+            Spacer(modifier = Modifier.size(8.dp))
+            val likeBurst = rememberHeartBurstState()
+            FilledIconToggleButton(
+                checked = state.controllerState.isLiked,
+                onCheckedChange = {
+                    // Fire on the TAP that likes, never on the state — see HeartBurstState's doc.
+                    if (!state.controllerState.isLiked) likeBurst.fire()
+                    actions.onUIEvent(UIEvent.ToggleLike)
+                },
+                shape = CircleShape,
+                colors =
+                    IconButtonDefaults.filledIconToggleButtonColors(
+                        containerColor = colorScheme.surfaceContainerHigh,
+                        contentColor = colorScheme.onSurfaceVariant,
+                        checkedContainerColor = colorScheme.primaryContainer,
+                        checkedContentColor = colorScheme.onPrimaryContainer,
+                    ),
+                // The burst draws outside the 48dp bounds; the button's own shape clip is internal
+                // (on its Surface), so sparks fired from this outer modifier are not trimmed.
+                modifier = Modifier.size(48.dp).heartBurst(likeBurst),
+            ) {
+                Crossfade(targetState = state.controllerState.isLiked) { liked ->
+                    Icon(
+                        imageVector = if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
+                        contentDescription = "",
+                    )
+                }
             }
         }
     }

@@ -1,5 +1,6 @@
 package com.simohypers.limusic.domain.repository
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.entities.ListenTime
 import com.simohypers.limusic.domain.data.entities.SongPlays
 import com.simohypers.limusic.domain.data.entities.QueueEntity
@@ -216,7 +217,8 @@ fun SongRepository.collectionDownload(
     list: List<String>,
 ): Flow<CollectionDownload> {
     // A song in a playlist twice is one file: counted twice, "191 of 192" never reaches the end.
-    val videoIds = list.distinct()
+    // A file on the phone is already here, and never downloads.
+    val videoIds = list.distinct().filterNot { it.isLocalSong() }
     return if (!kept || videoIds.isEmpty()) {
         flowOf(CollectionDownload(kept, videoIds.size))
     } else {

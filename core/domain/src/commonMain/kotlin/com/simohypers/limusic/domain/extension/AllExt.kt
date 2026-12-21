@@ -1,5 +1,6 @@
 package com.simohypers.limusic.domain.extension
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.entities.SongEntity
 import com.simohypers.limusic.domain.data.model.browse.album.Track
@@ -69,7 +70,7 @@ fun GenericMediaItem.toSongEntity(): SongEntity =
     )
 
 fun SongEntity.toGenericMediaItem(): GenericMediaItem {
-    val isSong = (this.thumbnails?.contains("w544") == true && this.thumbnails.contains("h544"))
+    val isSong = videoId.isLocalSong() || (this.thumbnails?.contains("w544") == true && this.thumbnails.contains("h544"))
     return GenericMediaItem(
         mediaId = this.videoId,
         uri = this.videoId,

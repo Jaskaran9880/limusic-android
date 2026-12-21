@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.data.repository
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.data.db.Converters
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.io.readLocalImageBytes
@@ -201,6 +202,8 @@ internal class LocalPlaylistRepositoryImpl(
         withContext(Dispatchers.IO) {
             runCatching {
                 val playlist = localDataSource.getLocalPlaylist(id) ?: error("Playlist not found")
+                // The copy here goes after the move, and the files with it: YouTube can't take them.
+                check(playlist.tracks.orEmpty().none { it.isLocalSong() }) { "The playlist holds music files from this phone" }
                 val ytId = youTube.createPlaylist(playlist.title, playlist.tracks).getOrThrow().playlistId
                 // The cover push reads the YouTube id off the row, so it goes on before the push.
                 localDataSource.updateLocalPlaylistYouTubePlaylistId(id, ytId)
@@ -297,7 +300,7 @@ internal class LocalPlaylistRepositoryImpl(
 
             // Add to YouTube playlist
             val ytId = localPlaylist.youtubePlaylistId
-            if (ytId != null) {
+            if (ytId != null && !song.videoId.isLocalSong()) {
                 youTube
                     .addPlaylistItem(ytId, song.videoId)
                     .onSuccess {
@@ -338,7 +341,7 @@ internal class LocalPlaylistRepositoryImpl(
             localDataSource.deletePairSongLocalPlaylist(id, song.videoId)
             emit(LocalResource.Success(successMessage))
             val ytPlaylistId = localPlaylist.youtubePlaylistId
-            if (ytPlaylistId != null) {
+            if (ytPlaylistId != null && !song.videoId.isLocalSong()) {
                 val entry = findSetVideoId(song.videoId, ytPlaylistId)
                 val setVideoId = entry?.setVideoId
                 if (entry != null && setVideoId != null) {

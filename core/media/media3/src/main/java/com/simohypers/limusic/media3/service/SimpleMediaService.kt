@@ -138,8 +138,8 @@ internal class SimpleMediaService :
                 // No Radio while remote: it would start one on this phone.
                 showButtons(
                     if (link.controlling) {
-                        listOf(
-                            GenericCommandButton.Like(control.isLiked),
+                        listOfNotNull(
+                            GenericCommandButton.Like(control.isLiked).takeIf { !control.isLocalSong },
                             GenericCommandButton.Shuffle(isShuffled = control.isShuffle),
                             GenericCommandButton.Repeat(repeatState = control.repeatState),
                         )

@@ -20,6 +20,8 @@ import limusic.composeapp.generated.resources.sleep_timer_turn_off
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.ui.draw.rotate
 import androidx.compose.runtime.produceState
+import com.simohypers.limusic.common.LOCAL_SONG
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
 import com.simohypers.limusic.ui.icon.Block
 import limusic.composeapp.generated.resources.go_to_artist
@@ -260,6 +262,7 @@ import limusic.composeapp.generated.resources.sleep_timer
 import limusic.composeapp.generated.resources.sleep_timer_end_of_song
 import limusic.composeapp.generated.resources.sleep_timer_off
 import limusic.composeapp.generated.resources.song_info
+import limusic.composeapp.generated.resources.song_info_file
 import limusic.composeapp.generated.resources.song_info_likes
 import limusic.composeapp.generated.resources.song_info_loudness
 import limusic.composeapp.generated.resources.song_info_plays
@@ -316,6 +319,10 @@ fun InfoPlayerBottomSheet(
             val info = screenDataState.songInfoData
             val about =
                 listOfNotNull(
+                    // A music file of the phone's own has nothing but where it is.
+                    songEntity?.videoId?.takeIf { it.isLocalSong() }?.let {
+                        stringResource(Res.string.song_info_file) to it.removePrefix(LOCAL_SONG).removePrefix("/storage/emulated/0/")
+                    },
                     info?.viewCount?.let { stringResource(Res.string.song_info_plays) to "%,d".format(it) },
                     info?.like?.let { stringResource(Res.string.song_info_likes) to "%,d".format(it) },
                     info?.uploadDate?.takeIf { it.isNotBlank() }?.let { stringResource(Res.string.song_info_uploaded) to it },
@@ -438,7 +445,7 @@ fun InfoPlayerBottomSheet(
                         }
                     }
 
-                    if (songEntity?.videoId != null) {
+                    if (songEntity?.videoId?.isLocalSong() == false) {
                         SettingGroup(title = null) {
                             Row(
                                 modifier =
@@ -660,9 +667,12 @@ private fun NowPlayingBottomSheetContent(
             onClick = {
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToPlaylist(it.id))
             },
-            onYTPlaylistClick = {
-                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(it.browseId))
-            },
+            onYTPlaylistClick =
+                if (uiState.songUIState.videoId.isLocalSong()) {
+                    null
+                } else {
+                    { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(it.browseId)) }
+                },
             videoId = uiState.songUIState.videoId,
         )
     }
@@ -713,6 +723,8 @@ private fun NowPlayingBottomSheetContent(
                     ) {}
                     Spacer(modifier = Modifier.height(10.dp))
                     val song = uiState.songUIState
+                    // A music file on the phone: every row that is about YouTube Music's song goes.
+                    val local = song.videoId.isLocalSong()
                     val colors = rememberSurfaceDarkColors()
                     SongMenuHeader(
                         thumbnail = song.thumbnails,
@@ -722,7 +734,7 @@ private fun NowPlayingBottomSheetContent(
                                 song.listArtists.toListName().connectArtists().takeIf { it.isNotBlank() },
                                 song.album?.name?.takeIf { it.isNotBlank() },
                             ).joinToString(" • "),
-                        liked = song.liked,
+                        liked = song.liked.takeUnless { local },
                         onLike = { viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleLike) },
                     )
                     // What the menu is opened for most of the time, one tap each and no row to find:
@@ -764,7 +776,7 @@ private fun NowPlayingBottomSheetContent(
                                 filled = downloaded,
                             ) {
                                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Download)
-                            },
+                            }.takeUnless { local },
                         )
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 8.dp),
@@ -781,17 +793,19 @@ private fun NowPlayingBottomSheetContent(
                         QueueItemActions(position = queuePosition, onDone = hideModalBottomSheet)
                     }
                     // Desktop's TrackMenu order from here.
-                    ActionButton(
-                        icon = LimusicIcons.Sensors,
-                        text = Res.string.start_radio,
-                    ) {
-                        viewModel.onUIEvent(
-                            NowPlayingBottomSheetUIEvent.StartRadio(
-                                videoId = song.videoId,
-                                name = "\"${song.title}\" ${runBlocking { getString(Res.string.radio) }}",
-                            ),
-                        )
-                        hideModalBottomSheet()
+                    if (!local) {
+                        ActionButton(
+                            icon = LimusicIcons.Sensors,
+                            text = Res.string.start_radio,
+                        ) {
+                            viewModel.onUIEvent(
+                                NowPlayingBottomSheetUIEvent.StartRadio(
+                                    videoId = song.videoId,
+                                    name = "\"${song.title}\" ${runBlocking { getString(Res.string.radio) }}",
+                                ),
+                            )
+                            hideModalBottomSheet()
+                        }
                     }
                     // One linked artist opens straight away; with several the row opens in place and
                     // lists them under it.
@@ -839,7 +853,7 @@ private fun NowPlayingBottomSheetContent(
                     // Desktop's: blocks the first credited artist, linked or not (an unlinked byline is
                     // what this exists for).
                     val ai = aiFilter()
-                    song.listArtists.firstOrNull()?.takeIf { it.name.isNotBlank() }?.let { first ->
+                    song.listArtists.firstOrNull()?.takeIf { it.name.isNotBlank() && !local }?.let { first ->
                         // One the lists missed, while the AI filter is on.
                         if (ai.on && ai.song(song.listArtists) == Ai.Clean) {
                             ActionButton(icon = LimusicIcons.SmartToy, text = Res.string.ai_mark, subtitle = first.name) {
@@ -854,7 +868,7 @@ private fun NowPlayingBottomSheetContent(
                     }
                     // A track can carry an album id with no title (its row links an album but never
                     // spells the name out): it still opens, just without the name under the row.
-                    song.album?.id?.let { albumId ->
+                    song.album?.id?.takeIf { it.isNotBlank() }?.let { albumId ->
                         ActionButton(
                             icon = LimusicIcons.Album,
                             text = Res.string.go_to_album,
@@ -866,7 +880,7 @@ private fun NowPlayingBottomSheetContent(
                         }
                     }
                     // A YouTube rating: nothing to send it to while signed out.
-                    if (uiState.loggedIn) {
+                    if (uiState.loggedIn && !local) {
                         // Stays open, like desktop's: the thumb filling in is the answer to the tap.
                         ActionButton(
                             icon = if (song.disliked) LimusicIcons.ThumbDown else LimusicIcons.ThumbDownOutlined,
@@ -875,11 +889,13 @@ private fun NowPlayingBottomSheetContent(
                             viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.ToggleDislike)
                         }
                     }
-                    ActionButton(
-                        icon = LimusicIcons.Share,
-                        text = Res.string.share,
-                    ) {
-                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                    if (!local) {
+                        ActionButton(
+                            icon = LimusicIcons.Share,
+                            text = Res.string.share,
+                        ) {
+                            viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.Share)
+                        }
                     }
                     // The player's own rows.
                     if (setSleepTimerEnable) {
@@ -924,7 +940,7 @@ private fun NowPlayingBottomSheetContent(
                             changePlaybackSpeedPitch = true
                         }
                     }
-                    if (onShowComments != null) {
+                    if (onShowComments != null && !local) {
                         ActionButton(icon = LimusicIcons.Comment, text = Res.string.comments) {
                             hideModalBottomSheet()
                             onShowComments()

@@ -1,5 +1,6 @@
 package com.simohypers.limusic.discord
 
+import com.simohypers.limusic.common.isLocalSong
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
 import kotlinx.serialization.json.Json
@@ -103,7 +104,7 @@ fun DiscordTrack.text(slot: String): String? {
 /** Where a slot points when made clickable: the link follows the content it shows. */
 fun DiscordTrack.link(slot: String): String? =
     when (slot) {
-        "title" -> videoId.takeIf { it.isNotEmpty() }?.let { SONG_URL + it }
+        "title" -> videoId.takeIf { it.isNotEmpty() && !it.isLocalSong() }?.let { SONG_URL + it }
         "artist", "artist_album" -> artistId?.takeIf { it.isNotEmpty() }?.let { ARTIST_URL + it }
         "album" -> albumId?.takeIf { it.isNotEmpty() }?.let { ALBUM_URL + it }
         else -> null

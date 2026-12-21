@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.repository
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.ITAG
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.common.QUALITY
@@ -284,6 +285,7 @@ internal class StreamRepositoryImpl(
 
     override suspend fun takePlaybackPing(videoId: String): PlaybackPing? =
         withContext(Dispatchers.IO) {
+            if (videoId.isLocalSong()) return@withContext null
             // A stream being resolved writes its block in a moment; audio from the cache or a
             // download writes none, and a row an earlier play spent stays spent.
             val row =

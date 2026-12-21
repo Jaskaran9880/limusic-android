@@ -1116,7 +1116,7 @@ private fun ImmersiveArtworkPage(
                                 .padding(bottom = bottomContentHeightDp.dp)
                                 .doubleTapToLike(
                                     state.controllerState.isLiked,
-                                    onLike = { actions.onUIEvent(UIEvent.ToggleLike) },
+                                    onLike = state.onLike(actions),
                                     onTap = onToggleVideoOverlay,
                                     onLongPress = actions.onShowMoreSheet,
                                 ),
@@ -1287,7 +1287,7 @@ private fun ImmersiveArtworkPage(
                         .height(artworkHeight)
                         .doubleTapToLike(
                             state.controllerState.isLiked,
-                            onLike = { actions.onUIEvent(UIEvent.ToggleLike) },
+                            onLike = state.onLike(actions),
                             onTap = if (fullscreenCanvas) actions.onToggleControls else null,
                             onLongPress = actions.onShowMoreSheet,
                         ),

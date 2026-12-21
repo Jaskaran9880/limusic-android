@@ -184,3 +184,7 @@ class NowPlayingContentActions(
     /** Song | Video: play the playing track's other version from the same moment. */
     val onSwitchVersion: () -> Unit = {},
 )
+
+/** What a like button does, null while a music file plays: YouTube Music has no such song. */
+internal fun NowPlayingContentState.onLike(actions: NowPlayingContentActions): (() -> Unit)? =
+    if (controllerState.isLocalSong) null else ({ actions.onUIEvent(UIEvent.ToggleLike) })

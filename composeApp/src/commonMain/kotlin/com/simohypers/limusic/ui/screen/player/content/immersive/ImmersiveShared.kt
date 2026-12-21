@@ -350,28 +350,30 @@ internal fun ImmersiveHeaderActions(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        val likeBurst = rememberHeartBurstState()
-        Box(
-            modifier =
-                Modifier
-                    .immersivePressInflate()
-                    .size(32.dp)
-                    .heartBurst(likeBurst)
-                    .clip(CircleShape)
-                    .clickable {
-                        if (!state.controllerState.isLiked) likeBurst.fire()
-                        actions.onUIEvent(UIEvent.ToggleLike)
-                    },
-            contentAlignment = Alignment.Center,
-        ) {
-            Crossfade(targetState = state.controllerState.isLiked, label = "immersiveFavorite") { liked ->
-                Icon(
-                    imageVector = if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                    contentDescription = "",
-                    tint = Color.White,
-                    // The ⋯ glyph's size; the 32dp box around it keeps the tap target.
-                    modifier = Modifier.size(24.dp),
-                )
+        if (!state.controllerState.isLocalSong) {
+            val likeBurst = rememberHeartBurstState()
+            Box(
+                modifier =
+                    Modifier
+                        .immersivePressInflate()
+                        .size(32.dp)
+                        .heartBurst(likeBurst)
+                        .clip(CircleShape)
+                        .clickable {
+                            if (!state.controllerState.isLiked) likeBurst.fire()
+                            actions.onUIEvent(UIEvent.ToggleLike)
+                        },
+                contentAlignment = Alignment.Center,
+            ) {
+                Crossfade(targetState = state.controllerState.isLiked, label = "immersiveFavorite") { liked ->
+                    Icon(
+                        imageVector = if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
+                        contentDescription = "",
+                        tint = Color.White,
+                        // The ⋯ glyph's size; the 32dp box around it keeps the tap target.
+                        modifier = Modifier.size(24.dp),
+                    )
+                }
             }
         }
         ImmersiveGlyphButton(icon = LimusicIcons.MoreVert, onClick = { actions.onShowMoreSheet() })

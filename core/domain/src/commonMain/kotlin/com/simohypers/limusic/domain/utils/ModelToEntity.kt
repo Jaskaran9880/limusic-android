@@ -1,5 +1,6 @@
 package com.simohypers.limusic.domain.utils
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.entities.AlbumEntity
 import com.simohypers.limusic.domain.data.entities.DownloadState
 import com.simohypers.limusic.domain.data.entities.LyricsEntity
@@ -136,7 +137,7 @@ fun SongEntity.toTrack(): Track {
             listArtist.add(Artist(this.artistId?.get(i) ?: "", artistName[i]))
         }
     }
-    val isSong = (this.thumbnails?.contains("w544") == true && this.thumbnails?.contains("h544") == true)
+    val isSong = videoId.isLocalSong() || (this.thumbnails?.contains("w544") == true && this.thumbnails?.contains("h544") == true)
     return Track(
         album = this.albumId?.let { this.albumName?.let { it1 -> Album(it, it1) } },
         artists = listArtist,

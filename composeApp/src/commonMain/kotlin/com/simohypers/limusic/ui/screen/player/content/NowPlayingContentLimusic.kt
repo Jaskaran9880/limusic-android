@@ -517,7 +517,7 @@ private fun NowPlayingSongHeader(
         title = state.screenData.nowPlayingTitle,
         artist = state.screenData.artistName,
         liked = state.controllerState.isLiked,
-        onLike = { actions.onUIEvent(UIEvent.ToggleLike) },
+        onLike = state.onLike(actions),
         onMore = actions.onShowMoreSheet,
         onAddToPlaylist = actions.onShowAddToPlaylist,
     )
@@ -688,7 +688,7 @@ private fun CurrentArtwork(
     Box(
         Modifier.fillMaxSize().doubleTapToLike(
             state.controllerState.isLiked,
-            onLike = { actions.onUIEvent(UIEvent.ToggleLike) },
+            onLike = state.onLike(actions),
             onLongPress = actions.onShowMoreSheet,
         ),
         contentAlignment = Alignment.Center,
@@ -797,21 +797,23 @@ private fun TitleRow(
                         modifier = weight.basicMarquee().clickable(onClick = actions.onNavigateToAlbum),
                     )
                 }
-                IconButton(onClick = actions.onShowComments, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        LimusicIcons.Comment,
-                        contentDescription = stringResource(Res.string.comments),
-                        tint = MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(26.dp),
-                    )
-                }
-                IconButton(onClick = { actions.onUIEvent(UIEvent.ToggleLike) }, modifier = Modifier.size(40.dp)) {
-                    Icon(
-                        if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                        contentDescription = null,
-                        tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
-                        modifier = Modifier.size(28.dp),
-                    )
+                if (!state.controllerState.isLocalSong) {
+                    IconButton(onClick = actions.onShowComments, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            LimusicIcons.Comment,
+                            contentDescription = stringResource(Res.string.comments),
+                            tint = MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(26.dp),
+                        )
+                    }
+                    IconButton(onClick = { actions.onUIEvent(UIEvent.ToggleLike) }, modifier = Modifier.size(40.dp)) {
+                        Icon(
+                            if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
+                            contentDescription = null,
+                            tint = if (liked) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onBackground,
+                            modifier = Modifier.size(28.dp),
+                        )
+                    }
                 }
             }
             Text(
@@ -864,7 +866,7 @@ internal fun CoverThumb(
                 .clip(shape)
                 .doubleTapToLike(
                     state.controllerState.isLiked,
-                    onLike = { actions.onUIEvent(UIEvent.ToggleLike) },
+                    onLike = state.onLike(actions),
                     onLongPress = actions.onShowMoreSheet,
                 ),
     )
