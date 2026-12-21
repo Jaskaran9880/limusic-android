@@ -268,4 +268,10 @@ class PlannerTest {
         val a = activity(t, DiscordConfig(hideDetails = true), playing = true, start = 1L, end = 2L, art = "mp:art", badge = null)
         assertEquals(setOf("name", "type", "status_display_type"), a.keys)
     }
+
+    @Test
+    fun aMusicFileIsNeverLinked() {
+        assertEquals("https://music.youtube.com/watch?v=abc", track("abc").link("title"))
+        assertNull(track("LOCAL:/storage/emulated/0/Music/a.mp3").link("title"), "its id is a path")
+    }
 }

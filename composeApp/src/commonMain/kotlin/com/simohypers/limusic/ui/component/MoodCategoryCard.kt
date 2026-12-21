@@ -249,7 +249,7 @@ private fun MoodArt(
 }
 
 /** CSS mask-image: what is drawn keeps [brush]'s alpha. */
-private fun Modifier.fadeMask(brush: Brush) =
+internal fun Modifier.fadeMask(brush: Brush) =
     graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
         drawContent()
         drawRect(brush, blendMode = BlendMode.DstIn)

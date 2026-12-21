@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.listentogether
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Album
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Artist
@@ -355,7 +356,8 @@ class ListenTogetherPlaybackBridge(
         // Metrolist's canonicalPlaybackQueue: the current track leads, upcoming follows, no dupes.
         val ordered =
             (listOf(info) + roomQueue.filter { it.id != info.id })
-                .filter { it.id.isNotBlank() }
+                // A path from a peer is never opened here.
+                .filter { it.id.isNotBlank() && !it.id.isLocalSong() }
                 .distinctBy { it.id }
         Logger.i(TAG, "Guest loading ${info.id} (${info.title}) + ${ordered.size - 1} upcoming")
 
@@ -458,23 +460,28 @@ class ListenTogetherPlaybackBridge(
             .take(MAX_UPCOMING)
             .map { it.toTrackInfo() }
 
+    /** The room isn't on this track, so its play, pause and seeks are not the room's. */
+    private fun playingLocalSong() = handler.nowPlaying.value?.mediaId?.isLocalSong() == true
+
     private fun publishSnapshot() {
         val item = handler.nowPlaying.value ?: return
         if (item.mediaId.isBlank()) return
         lastPublishedTrackId = item.mediaId
         val data = handler.queueData.value as? QueueData.Data
         val control = handler.controlState.value
+        val shared = item.takeIf { !it.mediaId.isLocalSong() }
         session.sendPlaybackAction(
             action = PlaybackActions.CHANGE_TRACK,
             playing = handler.player.playWhenReady,
-            trackId = item.mediaId,
+            trackId = shared?.mediaId.orEmpty(),
             position = handler.player.currentPosition,
-            trackInfo = item.toTrackInfo(),
+            trackInfo = shared?.toTrackInfo(),
             queue = upcoming(data),
             queueTitle = data?.playlistName.orEmpty(),
             shuffle = control.isShuffle,
             repeat = control.repeatState.wire(),
         )
+        if (shared == null) return
         // A second command, because change_track alone does not say whether it is running —
         // the server explicitly sets IsPlaying=false on a track change.
         session.sendPlaybackAction(
@@ -498,17 +505,24 @@ class ListenTogetherPlaybackBridge(
                 Logger.i(TAG, "Host publishing track change: ${item.mediaId}")
                 val data = handler.queueData.value as? QueueData.Data
                 val control = handler.controlState.value
+                // A file on this phone: the room hears that the song changed, not to what, and waits
+                // for the next one, as with a desktop host.
+                val shared = item.takeIf { !it.mediaId.isLocalSong() }
                 session.sendPlaybackAction(
                     action = PlaybackActions.CHANGE_TRACK,
-                    playing = handler.player.playWhenReady,
-                    trackId = item.mediaId,
+                    playing = shared != null && handler.player.playWhenReady,
+                    trackId = shared?.mediaId.orEmpty(),
                     position = 0L,
-                    trackInfo = item.toTrackInfo(),
+                    trackInfo = shared?.toTrackInfo(),
                     queue = upcoming(data),
                     queueTitle = data?.playlistName.orEmpty(),
                     shuffle = control.isShuffle,
                     repeat = control.repeatState.wire(),
                 )
+                if (shared == null) {
+                    handler.showToast(ToastType.LocalSongStaysHere)
+                    return@collect
+                }
                 // change_track alone leaves the room paused: the server sets IsPlaying=false on
                 // every track change. The host's own controlState does NOT change when one playing
                 // track follows another, so nothing else would ever send this and guests would load
@@ -548,7 +562,7 @@ class ListenTogetherPlaybackBridge(
             .distinctUntilChanged()
             .collect { isPlaying ->
                 val state = repository.room.value
-                if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+                if (!state.inRoom || !state.isHost || applyingRemote || playingLocalSong()) return@collect
                 // A host that merely buffers reports isPlaying=false, indistinguishable from a
                 // user pause — and publishing it stops the WHOLE room on one device's hiccup.
                 // playWhenReady carries the intent, so a dip where the two disagree is not news.
@@ -590,7 +604,7 @@ class ListenTogetherPlaybackBridge(
             lastAt = now
 
             val state = repository.room.value
-            if (!state.inRoom || !state.isHost || applyingRemote) return@collect
+            if (!state.inRoom || !state.isHost || applyingRemote || playingLocalSong()) return@collect
             if (previousAt == 0L) return@collect
 
             val elapsed = now - previousAt

@@ -32,6 +32,7 @@ import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import com.simohypers.limusic.common.AudioFiles
 import com.simohypers.limusic.common.DownloadTwins
 import com.simohypers.limusic.common.AppVisible
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.media3.extension.isFullyCached
 import com.simohypers.limusic.domain.data.player.AudioOutput
 import com.simohypers.limusic.domain.data.player.GenericCastState
@@ -849,7 +850,7 @@ internal class CrossfadeExoPlayerAdapter(
      * reaches the player, so a precached player has its gain well before a crossfade starts.
      */
     private fun loadLoudness(mediaId: String) {
-        if (loudnessGains.containsKey(mediaId)) return
+        if (loudnessGains.containsKey(mediaId) || mediaId.isLocalSong()) return
         coroutineScope.launch {
             // A stream that never resolves writes no row; stop waiting for it.
             val format =
@@ -860,10 +861,10 @@ internal class CrossfadeExoPlayerAdapter(
         }
     }
 
-    /** A download plays with no network, so it holds no Wi-Fi lock (issue #7). */
+    /** A download or a file plays with no network, so it holds no Wi-Fi lock (issue #7). */
     private fun wakeModeFor(cacheKey: String?): Int {
         val key = cacheKey?.let(DownloadTwins::saved)
-        return if (key != null && (downloadCache.isFullyCached(key, 0L) || key in AudioFiles.files.value)) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK
+        return if (key != null && (key.isLocalSong() || downloadCache.isFullyCached(key, 0L) || key in AudioFiles.files.value)) C.WAKE_MODE_LOCAL else C.WAKE_MODE_NETWORK
     }
 
     // ========== Playback Control ==========
@@ -2193,7 +2194,7 @@ internal class CrossfadeExoPlayerAdapter(
                         }
                         return
                     }
-                    if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND) {
+                    if (error.errorCode == PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND && currentVideoId?.isLocalSong() != true) {
                         // Without this the crash report is a bare FileDataSourceException with
                         // nothing tying it back to a cache decision made three layers up.
                         Logger.w(
@@ -2202,7 +2203,8 @@ internal class CrossfadeExoPlayerAdapter(
                                 "as a fully cached bare media id. Retrying to resolve a real URL.",
                         )
                     }
-                    if (isRetryableSourceError && currentVideoId != null) {
+                    // A file on the phone has no fresh URL to find.
+                    if (isRetryableSourceError && currentVideoId != null && !currentVideoId.isLocalSong()) {
                         // Reset retry count if this is a different track
                         if (retryVideoId != currentVideoId) {
                             retryVideoId = currentVideoId

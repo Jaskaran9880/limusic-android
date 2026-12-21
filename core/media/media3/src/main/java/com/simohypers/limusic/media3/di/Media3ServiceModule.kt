@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.Context.BIND_AUTO_CREATE
 import android.content.Intent
 import android.content.ServiceConnection
+import android.net.Uri
 import android.os.IBinder
 import android.view.KeyEvent
 import androidx.annotation.OptIn
@@ -36,6 +37,8 @@ import androidx.media3.exoplayer.audio.DefaultAudioSink
 import androidx.media3.exoplayer.audio.SilenceSkippingAudioProcessor
 import androidx.media3.exoplayer.hls.HlsMediaSource
 import androidx.media3.exoplayer.source.DefaultMediaSourceFactory
+import androidx.media3.extractor.DefaultExtractorsFactory
+import androidx.media3.extractor.Extractor
 import androidx.media3.extractor.ExtractorsFactory
 import androidx.media3.extractor.flac.FlacExtractor
 import androidx.media3.extractor.mkv.MatroskaExtractor
@@ -49,7 +52,9 @@ import com.simohypers.limusic.common.Config.DOWNLOAD_CACHE
 import com.simohypers.limusic.common.Config.MAIN_PLAYER
 import com.simohypers.limusic.common.Config.PLAYER_CACHE
 import com.simohypers.limusic.common.Config.SERVICE_SCOPE
+import com.simohypers.limusic.common.LOCAL_SONG
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.player.HlsAudioFallbacks
 import com.simohypers.limusic.domain.data.player.LiveStreamRegistry
 import com.simohypers.limusic.domain.data.player.PlaybackRefusals
@@ -105,6 +110,8 @@ import org.koin.core.qualifier.named
 import org.koin.dsl.module
 import com.simohypers.limusic.cast.initCast
 import com.simohypers.limusic.cast.wrapWithCastPlayer
+import java.io.File
+import java.io.FileNotFoundException
 import java.io.IOException
 import java.net.Proxy
 import java.util.concurrent.ConcurrentHashMap
@@ -270,6 +277,13 @@ private fun provideResolvingDataSourceFactory(
     val startedOn = ConcurrentHashMap<String, String>()
 
     return ResolvingDataSource.Factory(cacheDataSourceFactory) { asked ->
+        // A file on the phone. Unbounded, so neither cache keeps a copy.
+        asked.key?.takeIf { it.isLocalSong() }?.let { key ->
+            val file = File(key.removePrefix(LOCAL_SONG))
+            // Checked here: PlaybackLoadErrorPolicy gives up on this at once, where the read itself would be retried.
+            if (!file.canRead()) throw FileNotFoundException(file.path)
+            return@Factory asked.withUri(Uri.fromFile(file))
+        }
         // A song downloaded as another release's twin plays that release's copy.
         val dataSpec =
             asked.key
@@ -417,23 +431,36 @@ private fun provideResolvingDataSourceFactory(
 
 @UnstableApi
 private fun provideExtractorFactory(): ExtractorsFactory =
-    ExtractorsFactory {
-        arrayOf(
-            FlacExtractor(
-                FlacExtractor.FLAG_DISABLE_ID3_METADATA,
-            ),
-            MatroskaExtractor(
-                DefaultSubtitleParserFactory(),
-            ),
-            FragmentedMp4Extractor(
-                DefaultSubtitleParserFactory(),
-            ),
-            Mp4Extractor(
-                DefaultSubtitleParserFactory(),
-            ),
-            // A download kept as an .opus file, or moved back into the cache from one.
-            OggExtractor(),
-        )
+    object : ExtractorsFactory {
+        override fun createExtractors(): Array<Extractor> =
+            arrayOf(
+                FlacExtractor(
+                    FlacExtractor.FLAG_DISABLE_ID3_METADATA,
+                ),
+                MatroskaExtractor(
+                    DefaultSubtitleParserFactory(),
+                ),
+                FragmentedMp4Extractor(
+                    DefaultSubtitleParserFactory(),
+                ),
+                Mp4Extractor(
+                    DefaultSubtitleParserFactory(),
+                ),
+                // A download kept as an .opus file, or moved back into the cache from one.
+                OggExtractor(),
+            )
+
+        // A file on the phone can be anything Android plays (mp3, wav, aac). Constant bitrate seeking
+        // is what makes an mp3 or aac without a seek table seekable.
+        override fun createExtractors(
+            uri: Uri,
+            responseHeaders: Map<String, List<String>>,
+        ): Array<Extractor> =
+            if (uri.toString().isLocalSong()) {
+                DefaultExtractorsFactory().setConstantBitrateSeekingEnabled(true).createExtractors(uri, responseHeaders)
+            } else {
+                createExtractors()
+            }
     }
 
 @UnstableApi

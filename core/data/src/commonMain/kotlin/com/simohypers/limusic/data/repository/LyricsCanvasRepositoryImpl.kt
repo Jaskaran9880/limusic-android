@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.data.repository
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.data.model.browse.artist.sameArtistName
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.mapping.toLyrics
@@ -107,8 +108,11 @@ internal class LyricsCanvasRepositoryImpl(
                 return@withContext cached.takeUnless { it.error }
             }
             if (song != null) return@withContext onVideo(videoId, song, title, artist, album, order, now)
-            val query = LyricsQuery(videoId, title, artist, album, durationSeconds.takeIf { it > 0 })
-            val sources = order.filter { it.second }.map { it.first }
+            val query = LyricsQuery(videoId, title, artist, album, durationSeconds.takeIf { it > 0 }, searched = videoId.isLocalSong())
+            // The two that go by video id have nothing on a file of the phone's own. Left in, their
+            // silence would count as an answer, and a miss be cached while the others were offline.
+            val byId = if (videoId.isLocalSong()) setOf(LyricsSource.YOUTUBE, LyricsSource.LIMUSIC) else emptySet()
+            val sources = order.filter { it.second && it.first !in byId }.map { it.first }
             // Synced beats plain: the first synced answer down the list wins, and only when none is
             // synced does the first plain one. A miss is cached only when some provider answered:
             // a run where all of them merely errored (offline) must not hide lyrics for a day.
@@ -179,7 +183,7 @@ internal class LyricsCanvasRepositoryImpl(
             suspend fun ask(
                 id: String,
                 seconds: Int?,
-            ) = askLyricsSource(source, LyricsQuery(id, title, artist, album, seconds?.takeIf { it > 0 }, searched), now)
+            ) = askLyricsSource(source, LyricsQuery(id, title, artist, album, seconds?.takeIf { it > 0 }, searched || id.isLocalSong()), now)
             if (song == null || searched) return@withContext ask(videoId, durationSeconds)
             // What getLyrics shows from this source, or the video's own when the song has none.
             if (source == LyricsSource.LIMUSIC) videoOwn(videoId, now)?.let { return@withContext it }
@@ -195,6 +199,8 @@ internal class LyricsCanvasRepositoryImpl(
         song: Track?,
     ): Boolean =
         withContext(Dispatchers.IO) {
+            // Limusic files lyrics by video id, which a file on the phone has none of.
+            if (videoId.isLocalSong()) return@withContext false
             // A music video shows its song's row unless it keeps one of its own.
             if (song != null && localDataSource.getSavedLyrics(videoId)?.keptOnVideo != true) {
                 return@withContext recheckLyrics(song.videoId, title, artist, song.durationSeconds ?: 0, order, null)
@@ -411,7 +417,11 @@ internal class LyricsCanvasRepositoryImpl(
     ): LyricsEntity? =
         when (source) {
             LyricsSource.YOUTUBE ->
-                youTube.plainLyrics(query.videoId).getOrThrow()?.takeIf { it.isNotBlank() }?.let(::parseUnsyncedLyrics)?.toEntity(query.videoId, source, now)
+                if (query.videoId.isLocalSong()) {
+                    null
+                } else {
+                    youTube.plainLyrics(query.videoId).getOrThrow()?.takeIf { it.isNotBlank() }?.let(::parseUnsyncedLyrics)?.toEntity(query.videoId, source, now)
+                }
             LyricsSource.LIMUSIC ->
                 if (query.searched) {
                     null

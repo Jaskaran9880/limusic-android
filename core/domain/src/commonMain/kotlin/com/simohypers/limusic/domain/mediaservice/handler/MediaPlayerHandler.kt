@@ -258,6 +258,8 @@ data class ControlState(
     val volume: Float, // 0f..1f
     /** Dynamic shuffle: only ever true with [isShuffle]. */
     val isDynamicShuffle: Boolean = false,
+    /** A music file is playing, not a YouTube song: no like, comments or radio. */
+    val isLocalSong: Boolean = false,
 )
 
 data class NowPlayingTrackState(
@@ -356,6 +358,14 @@ sealed class ToastType(
         val title: String,
         val reason: String,
     ) : ToastType(reason)
+
+    /** A music file on the phone that was moved, deleted, or is in a format it can't decode. */
+    data class LocalSongUnplayable(
+        val title: String,
+    ) : ToastType(title)
+
+    /** Music files on the phone can't go to a room's host or to a linked device. */
+    data object LocalSongStaysHere : ToastType()
 
     /** A like YouTube Music refused; the heart went back. */
     data object YouTubeWriteFailed : ToastType()

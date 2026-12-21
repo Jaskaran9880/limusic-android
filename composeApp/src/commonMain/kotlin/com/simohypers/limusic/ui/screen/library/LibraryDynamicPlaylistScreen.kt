@@ -39,6 +39,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -78,6 +79,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.LifecycleResumeEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavController
 import coil3.compose.AsyncImage
@@ -89,9 +91,11 @@ import com.simohypers.limusic.domain.extension.now
 import com.simohypers.limusic.domain.utils.connectArtists
 import com.simohypers.limusic.domain.utils.toTrack
 import com.simohypers.limusic.expect.ui.PlatformBackHandler
+import com.simohypers.limusic.expect.ui.rememberMusicPermission
 import com.simohypers.limusic.extension.barBlurStyle
 import com.simohypers.limusic.extension.sizedThumbnail
 import com.simohypers.limusic.ui.component.AudioPlayingIndicator
+import com.simohypers.limusic.ui.component.Chip
 import com.simohypers.limusic.ui.component.CollectionHero
 import com.simohypers.limusic.ui.component.CollectionSearchRow
 import com.simohypers.limusic.ui.component.dateBucket
@@ -120,11 +124,15 @@ import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.icon.MoreVert
 import com.simohypers.limusic.ui.icon.PeopleAlt
 import com.simohypers.limusic.ui.icon.Search
+import com.simohypers.limusic.ui.icon.Smartphone
 import com.simohypers.limusic.ui.icon.Sort
 import com.simohypers.limusic.ui.icon.TrendingUp
+import com.simohypers.limusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.simohypers.limusic.ui.navigation.destination.list.ArtistDestination
+import com.simohypers.limusic.ui.screen.home.CoverCard
 import com.simohypers.limusic.ui.theme.rounded
 import com.simohypers.limusic.ui.theme.typo
+import com.simohypers.limusic.utils.LocalAlbumCard
 import com.simohypers.limusic.viewModel.DOWNLOAD_SORTS
 import com.simohypers.limusic.viewModel.LibraryDynamicPlaylistViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
@@ -136,6 +144,8 @@ import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
 import kotlinx.coroutines.flow.map
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.album
+import limusic.composeapp.generated.resources.albums
 import limusic.composeapp.generated.resources.artists
 import limusic.composeapp.generated.resources.artists_count
 import limusic.composeapp.generated.resources.downloaded_songs
@@ -149,6 +159,8 @@ import limusic.composeapp.generated.resources.empty_followed_hint
 import limusic.composeapp.generated.resources.empty_followed_title
 import limusic.composeapp.generated.resources.empty_liked_hint
 import limusic.composeapp.generated.resources.empty_liked_title
+import limusic.composeapp.generated.resources.empty_local_hint
+import limusic.composeapp.generated.resources.empty_local_title
 import limusic.composeapp.generated.resources.empty_most_played_hint
 import limusic.composeapp.generated.resources.empty_most_played_title
 import limusic.composeapp.generated.resources.followed
@@ -157,12 +169,19 @@ import limusic.composeapp.generated.resources.kicker_on_this_phone
 import limusic.composeapp.generated.resources.kicker_your_top_songs
 import limusic.composeapp.generated.resources.liked_songs
 import limusic.composeapp.generated.resources.liked_songs_count
+import limusic.composeapp.generated.resources.local_music
+import limusic.composeapp.generated.resources.local_music_allow
+import limusic.composeapp.generated.resources.local_music_ask_hint
+import limusic.composeapp.generated.resources.local_music_ask_title
 import limusic.composeapp.generated.resources.most_played
 import limusic.composeapp.generated.resources.no_match_for
 import limusic.composeapp.generated.resources.play_count
 import limusic.composeapp.generated.resources.search
+import limusic.composeapp.generated.resources.songs
+import limusic.composeapp.generated.resources.sort_artist
 import limusic.composeapp.generated.resources.sort_by
 import limusic.composeapp.generated.resources.sort_recently_downloaded
+import limusic.composeapp.generated.resources.various_artists
 import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.pluralStringResource
 import org.jetbrains.compose.resources.stringResource
@@ -170,9 +189,10 @@ import org.koin.compose.koinInject
 import org.koin.compose.viewmodel.koinViewModel
 
 /**
- * Liked songs, Downloaded songs, Most played, Followed and one artist's liked songs: the album page's
- * hero over a mosaic of the list's newest covers, then the list. Most played reads as a chart,
- * liked songs fall under when they were liked, followed artists sit in a grid.
+ * Liked songs, Downloaded songs, Most played, Followed, one artist's liked songs and the phone's own
+ * music files: the album page's hero over a mosaic of the list's newest covers, then the list. Most
+ * played reads as a chart, liked songs fall under when they were liked, followed artists sit in a
+ * grid, and local music has its albums and artists next to its songs.
  */
 @Composable
 @ExperimentalMaterial3Api
@@ -240,6 +260,19 @@ private fun SongsPage(
     var sorting by remember { mutableStateOf(false) }
     var saving by remember { mutableStateOf<List<Track>?>(null) }
 
+    val local by viewModel.local.collectAsStateWithLifecycle()
+    val album = (type as? LibraryDynamicPlaylistType.LocalAlbum)?.let { t -> local?.albums?.find { it.id == t.id } }
+    var tab by rememberSaveable { mutableStateOf(LocalTab.ALBUMS) }
+    val permission = rememberMusicPermission()
+    var allowed by remember { mutableStateOf(!type.isLocal || permission.granted) }
+    LifecycleResumeEffect(type) {
+        if (type.isLocal) {
+            allowed = permission.granted
+            if (allowed) viewModel.readLocal()
+        }
+        onPauseOrDispose {}
+    }
+
     val play = { videoId: String -> viewModel.playSong(videoId, type) }
     val rowContent: @Composable LazyItemScope.(SongRow) -> Unit = { row ->
         SongItem(
@@ -285,10 +318,15 @@ private fun SongsPage(
                                                     } else {
                                                         list
                                                     }
-                                                newest.mapNotNull { it.thumbnails }.distinct().take(4)
+                                                newest
+                                                    // Every file has a cover address of its own, an album's all the same picture.
+                                                    .let { if (type.isLocal) it.distinctBy(SongEntity::albumName) else it }
+                                                    .mapNotNull { it.thumbnails }
+                                                    .distinct()
+                                                    .take(4)
                                             },
                                         icon = type.icon(),
-                                        loading = songs == null,
+                                        loading = songs == null && allowed,
                                     )
                                 }
                             },
@@ -313,18 +351,21 @@ private fun SongsPage(
                                     },
                                 onShuffle = { viewModel.shuffle(type) },
                             )
-                            MetaLine(
-                                listOfNotNull(
-                                    pluralStringResource(Res.plurals.liked_songs_count, list.size, list.size),
-                                    if (type == LibraryDynamicPlaylistType.MostPlayed) {
-                                        val plays = list.sumOf { it.totalPlayTime }.toInt()
-                                        pluralStringResource(Res.plurals.play_count, plays, plays)
-                                    } else {
-                                        lengthText(list.sumOf { it.durationSeconds.toLong() })
-                                    },
-                                    if (type == LibraryDynamicPlaylistType.Downloaded && bytes > 0) bytes.sizeText() else null,
-                                ),
-                            )
+                            if (allowed) {
+                                MetaLine(
+                                    listOfNotNull(
+                                        album?.artistText(),
+                                        pluralStringResource(Res.plurals.liked_songs_count, list.size, list.size),
+                                        if (type == LibraryDynamicPlaylistType.MostPlayed) {
+                                            val plays = list.sumOf { it.totalPlayTime }.toInt()
+                                            pluralStringResource(Res.plurals.play_count, plays, plays)
+                                        } else {
+                                            lengthText(list.sumOf { it.durationSeconds.toLong() })
+                                        },
+                                        if (type == LibraryDynamicPlaylistType.Downloaded && bytes > 0) bytes.sizeText() else null,
+                                    ),
+                                )
+                            }
                         }
                         Spacer(Modifier.height(12.dp))
                     }
@@ -332,10 +373,49 @@ private fun SongsPage(
             } else {
                 item(key = "search-space") { SearchSpace(chrome) }
             }
+            val music = local
             when {
+                !allowed ->
+                    item(key = "ask") {
+                        EmptyState(Res.string.local_music_ask_title, Res.string.local_music_ask_hint) {
+                            Button(onClick = permission::request, modifier = Modifier.padding(top = 20.dp)) {
+                                Text(stringResource(Res.string.local_music_allow))
+                            }
+                        }
+                    }
                 // Loading: the database answers in a frame or two; an empty state would flash.
                 songs == null -> {}
                 list.isEmpty() -> item(key = "empty") { EmptyState(type.emptyTitle(), type.emptyHint()) }
+                type == LibraryDynamicPlaylistType.Local && music != null -> {
+                    val open = { page: LibraryDynamicPlaylistType -> navController.navigate(LibraryDynamicPlaylistDestination(page.toStringParams())) }
+                    val query = chrome.filter
+                    // A search looks through all three, each under its name.
+                    val albums = music.albums.filter { query == null || it.title.contains(query, true) || it.artists.any { name -> name.contains(query, true) } }
+                    val artists = music.artists.filter { query == null || it.name.contains(query, true) }
+                    if (query == null) item(key = "tabs") { LocalTabs(tab) { tab = it } }
+                    if (query != null && shown.isEmpty() && albums.isEmpty() && artists.isEmpty()) item(key = "no-match") { NoMatch(chrome.query) }
+                    if (albums.isNotEmpty() && (query != null || tab == LocalTab.ALBUMS)) {
+                        if (query != null) item(key = "albums-label") { SectionLabel(stringResource(Res.string.albums)) }
+                        cards(albums, key = { "album:${it.id}" }) { card, cell ->
+                            CoverCard(card.cover, card.title, card.artistText().orEmpty(), cell) {
+                                open(LibraryDynamicPlaylistType.LocalAlbum(card.id, card.title))
+                            }
+                        }
+                    }
+                    if (artists.isNotEmpty() && (query != null || tab == LocalTab.ARTISTS)) {
+                        if (query != null) item(key = "artists-label") { SectionLabel(stringResource(Res.string.artists)) }
+                        cards(artists, key = { "artist:${it.name}" }) { card, cell ->
+                            val count = card.songs.size
+                            CoverCard(card.cover, card.name, pluralStringResource(Res.plurals.liked_songs_count, count, count), cell, round = true) {
+                                open(LibraryDynamicPlaylistType.LocalArtist(card.name))
+                            }
+                        }
+                    }
+                    if (shown.isNotEmpty() && (query != null || tab == LocalTab.SONGS)) {
+                        if (query != null) item(key = "songs-label") { SectionLabel(stringResource(Res.string.songs)) }
+                        items(shown, key = { it.key }, contentType = { "song" }) { rowContent(it) }
+                    }
+                }
                 shown.isEmpty() -> item(key = "no-match") { NoMatch(chrome.query) }
                 type == LibraryDynamicPlaylistType.MostPlayed -> {
                     items(shown, key = { it.key }, contentType = { if (it.rank == 1) "top" else "song" }) { row ->
@@ -383,7 +463,11 @@ private fun SongsPage(
             onSaveToPlaylist = { saving = tracks },
             onPlay = { viewModel.playAll(type) },
             onShufflePlay = { viewModel.shuffle(type) },
-            onSelectTracks = selection::enter,
+            onSelectTracks = {
+                // The ticks are on the song rows.
+                tab = LocalTab.SONGS
+                selection.enter()
+            },
         )
     }
     saving?.let { SaveTracksSheet(it, onDismiss = { saving = null }) }
@@ -400,6 +484,43 @@ private fun SongsPage(
             options = DOWNLOAD_SORTS,
             defaultLabel = Res.string.sort_recently_downloaded,
         )
+    }
+}
+
+private enum class LocalTab(
+    val label: StringResource,
+) {
+    ALBUMS(Res.string.albums),
+    ARTISTS(Res.string.artists),
+    SONGS(Res.string.songs),
+}
+
+@Composable
+private fun LocalTabs(
+    tab: LocalTab,
+    onPick: (LocalTab) -> Unit,
+) {
+    Row(Modifier.padding(horizontal = 16.dp, vertical = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LocalTab.entries.forEach { Chip(isSelected = it == tab, text = stringResource(it.label)) { onPick(it) } }
+    }
+}
+
+/** The album's artist, or that it has several. Null when no file on it names one. */
+@Composable
+private fun LocalAlbumCard.artistText(): String? = if (artists.size > 1) stringResource(Res.string.various_artists) else artists.firstOrNull()
+
+/** Rows of three rather than a grid, so the hero above stays edge to edge. */
+private fun <T> LazyListScope.cards(
+    list: List<T>,
+    key: (T) -> String,
+    card: @Composable (T, Modifier) -> Unit,
+) = items(list.chunked(3), key = { key(it.first()) }, contentType = { "cards" }) { three ->
+    Row(
+        Modifier.animateItem().padding(horizontal = 12.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        three.forEach { card(it, Modifier.weight(1f)) }
+        repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
     }
 }
 
@@ -605,18 +726,9 @@ private fun FollowedPage(
                 artists == null -> {}
                 list.isEmpty() -> item(key = "empty") { EmptyState(Res.string.empty_followed_title, Res.string.empty_followed_hint) }
                 shown.isEmpty() -> item(key = "no-match") { NoMatch(chrome.query) }
-                // Rows of three rather than a grid, so the hero above stays edge to edge.
                 else ->
-                    items(shown.chunked(3), key = { it.first().channelId }, contentType = { "artists" }) { three ->
-                        Row(
-                            Modifier.animateItem().padding(horizontal = 12.dp),
-                            horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        ) {
-                            three.forEach { artist ->
-                                ArtistCell(artist, Modifier.weight(1f)) { navController.navigate(ArtistDestination(channelId = artist.channelId)) }
-                            }
-                            repeat(3 - three.size) { Spacer(Modifier.weight(1f)) }
-                        }
+                    cards(shown, key = { it.channelId }) { artist, cell ->
+                        ArtistCell(artist, cell) { navController.navigate(ArtistDestination(channelId = artist.channelId)) }
                     }
             }
             item(key = "end") { EndOfPage() }
@@ -744,6 +856,7 @@ private fun MetaLine(parts: List<String>) {
 private fun EmptyState(
     title: StringResource,
     hint: StringResource,
+    action: @Composable () -> Unit = {},
 ) {
     Column(
         Modifier.fillMaxWidth().padding(horizontal = 32.dp, vertical = 32.dp),
@@ -757,6 +870,7 @@ private fun EmptyState(
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(top = 6.dp),
         )
+        action()
     }
 }
 
@@ -917,9 +1031,29 @@ sealed class LibraryDynamicPlaylistType {
         val channelId: String,
     ) : LibraryDynamicPlaylistType()
 
+    /** The music files on the phone itself. */
+    data object Local : LibraryDynamicPlaylistType()
+
+    /** One album of [Local], by Android's id for it. */
+    data class LocalAlbum(
+        val id: Long,
+        val title: String,
+    ) : LibraryDynamicPlaylistType()
+
+    /** The songs of [Local] filed under one artist. */
+    data class LocalArtist(
+        val name: String,
+    ) : LibraryDynamicPlaylistType()
+
+    val isLocal get() = this == Local || this is LocalAlbum || this is LocalArtist
+
+    /** The name of a page that is about one thing rather than a kind of list. */
+    fun ownTitle(): String? = (this as? LocalAlbum)?.title ?: (this as? LocalArtist)?.name
+
     /** The fixed name, for the callers that resolve a resource without composition. */
     fun name(): StringResource =
         when (this) {
+            Local, is LocalAlbum, is LocalArtist -> Res.string.local_music
             Favorite -> Res.string.liked_songs
             Followed -> Res.string.followed
             MostPlayed -> Res.string.most_played
@@ -930,11 +1064,13 @@ sealed class LibraryDynamicPlaylistType {
     /** The header's title: an artist's liked songs are titled by the artist. */
     @Composable
     fun title(artist: ArtistEntity? = null): String =
-        if (this is ArtistLiked && artist != null) artist.name else stringResource(name())
+        if (this is ArtistLiked && artist != null) artist.name else ownTitle() ?: stringResource(name())
 
     fun kicker(): StringResource =
         when (this) {
-            Downloaded -> Res.string.kicker_on_this_phone
+            Downloaded, Local -> Res.string.kicker_on_this_phone
+            is LocalAlbum -> Res.string.album
+            is LocalArtist -> Res.string.sort_artist
             MostPlayed -> Res.string.kicker_your_top_songs
             is ArtistLiked -> Res.string.liked_songs
             Followed -> Res.string.artists
@@ -944,6 +1080,7 @@ sealed class LibraryDynamicPlaylistType {
     fun icon(): ImageVector =
         when (this) {
             Downloaded -> LimusicIcons.DownloadForOffline
+            Local, is LocalAlbum, is LocalArtist -> LimusicIcons.Smartphone
             MostPlayed -> LimusicIcons.TrendingUp
             Followed -> LimusicIcons.PeopleAlt
             Favorite, is ArtistLiked -> LimusicIcons.Favorite
@@ -952,6 +1089,7 @@ sealed class LibraryDynamicPlaylistType {
     fun emptyTitle(): StringResource =
         when (this) {
             Downloaded -> Res.string.empty_downloads_title
+            Local, is LocalAlbum, is LocalArtist -> Res.string.empty_local_title
             MostPlayed -> Res.string.empty_most_played_title
             is ArtistLiked -> Res.string.empty_artist_liked_title
             Followed -> Res.string.empty_followed_title
@@ -961,6 +1099,7 @@ sealed class LibraryDynamicPlaylistType {
     fun emptyHint(): StringResource =
         when (this) {
             Downloaded -> Res.string.empty_downloads_hint
+            Local, is LocalAlbum, is LocalArtist -> Res.string.empty_local_hint
             MostPlayed -> Res.string.empty_most_played_hint
             is ArtistLiked -> Res.string.empty_artist_liked_hint
             Followed -> Res.string.empty_followed_hint
@@ -975,10 +1114,15 @@ sealed class LibraryDynamicPlaylistType {
             MostPlayed -> "most_played"
             Downloaded -> "downloaded"
             is ArtistLiked -> ARTIST_LIKED_PREFIX + channelId
+            Local -> "local"
+            is LocalAlbum -> "$LOCAL_ALBUM_PREFIX$id:$title"
+            is LocalArtist -> LOCAL_ARTIST_PREFIX + name
         }
 
     companion object {
         private const val ARTIST_LIKED_PREFIX = "artist_liked_"
+        private const val LOCAL_ALBUM_PREFIX = "local_album_"
+        private const val LOCAL_ARTIST_PREFIX = "local_artist_"
 
         fun toType(input: String): LibraryDynamicPlaylistType =
             when (input) {
@@ -986,9 +1130,19 @@ sealed class LibraryDynamicPlaylistType {
                 "followed" -> Followed
                 "most_played" -> MostPlayed
                 "downloaded" -> Downloaded
+                "local" -> Local
                 else ->
                     parseArtistLiked(input)
+                        ?: parseLocal(input)
                         ?: throw IllegalArgumentException("Unknown type: $input")
+            }
+
+        private fun parseLocal(input: String): LibraryDynamicPlaylistType? =
+            when {
+                input.startsWith(LOCAL_ARTIST_PREFIX) -> LocalArtist(input.removePrefix(LOCAL_ARTIST_PREFIX))
+                input.startsWith(LOCAL_ALBUM_PREFIX) ->
+                    input.removePrefix(LOCAL_ALBUM_PREFIX).split(':', limit = 2).let { (id, title) -> LocalAlbum(id.toLong(), title) }
+                else -> null
             }
 
         /**

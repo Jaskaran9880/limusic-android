@@ -1,6 +1,7 @@
 package com.simohypers.limusic.data.listentogether
 
 import com.simohypers.limusic.common.Config
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.model.browse.album.Track
 import com.simohypers.limusic.domain.data.model.searchResult.songs.Artist
@@ -355,13 +356,13 @@ class DeviceLinkBridge(
         }
     }
 
-    /** A queue row the computer named: [index] if it still holds [id], else the row that does. */
+    /** A queue row the computer named: [index] if it still holds [id] (a file on this phone goes without one), else the row that does. */
     private fun row(
         index: Int,
         id: String,
     ): Int? {
         val items = handler.queueData.value?.data?.listTracks.orEmpty()
-        if (items.getOrNull(index)?.videoId == id) return index
+        if (items.getOrNull(index)?.videoId?.let { it == id || (id.isBlank() && it.isLocalSong()) } == true) return index
         return items.indexOfFirst { it.videoId == id }.takeIf { it >= 0 }
     }
 
@@ -370,16 +371,17 @@ class DeviceLinkBridge(
         val item = handler.nowPlaying.value ?: return null
         val id = item.mediaId.removePrefix(MERGING_DATA_TYPE.VIDEO)
         if (id.isBlank()) return null
+        val local = id.isLocalSong()
         val tracks = handler.queueData.value?.data?.listTracks.orEmpty()
         val index = handler.currentOrderIndex()
         val upcoming = if (index in tracks.indices) tracks.drop(index + 1).take(MAX_UPCOMING) else emptyList()
         return PlaybackActionPayload(
             action = PlaybackActions.CHANGE_TRACK,
-            trackId = id,
+            trackId = if (local) "" else id,
             position = handler.player.currentPosition,
             trackInfo =
                 TrackInfo(
-                    id = id,
+                    id = if (local) "" else id,
                     title = item.metadata.title.orEmpty(),
                     artist = item.metadata.artist.orEmpty(),
                     album = item.metadata.albumTitle.orEmpty(),
@@ -387,23 +389,24 @@ class DeviceLinkBridge(
                     duration =
                         handler.player.duration.takeIf { it > 0 }
                             ?: ((handler.nowPlayingState.value.songEntity?.durationSeconds ?: 0) * 1000L),
-                    thumbnail = item.metadata.artworkUri.orEmpty(),
+                    thumbnail = if (local) "" else item.metadata.artworkUri.orEmpty(),
                 ),
-            queue = upcoming.map { it.toTrackInfo() },
+            queue = upcoming.filterNot { it.videoId.isLocalSong() }.map { it.toTrackInfo() },
             playing = playing,
         )
     }
 
     private suspend fun <T> onMain(block: () -> T): T = withContext(Dispatchers.Main) { block() }
 
+    /** A file on this phone goes by its name: its id is a path and its cover a phone address. */
     private fun Track.toTrackInfo(): TrackInfo =
         TrackInfo(
-            id = videoId,
+            id = if (videoId.isLocalSong()) "" else videoId,
             title = title,
             artist = artists?.joinToString(", ") { it.name }.orEmpty(),
             album = album?.name.orEmpty(),
             duration = (durationSeconds?.toLong() ?: 0L) * 1000L,
-            thumbnail = thumbnails?.lastOrNull()?.url.orEmpty(),
+            thumbnail = if (videoId.isLocalSong()) "" else thumbnails?.lastOrNull()?.url.orEmpty(),
         )
 
     private fun TrackInfo.toTrack(): Track =

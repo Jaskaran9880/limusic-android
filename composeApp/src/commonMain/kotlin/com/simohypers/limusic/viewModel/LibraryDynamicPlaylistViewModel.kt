@@ -16,7 +16,11 @@ import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.utils.PlaylistSort
 import com.simohypers.limusic.domain.utils.toArrayListTrack
 import com.simohypers.limusic.domain.utils.toTrack
+import com.simohypers.limusic.expect.readLocalAudio
 import com.simohypers.limusic.ui.screen.library.LibraryDynamicPlaylistType
+import com.simohypers.limusic.utils.LocalAudio
+import com.simohypers.limusic.utils.LocalMusic
+import com.simohypers.limusic.utils.LocalSong
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -75,6 +79,23 @@ class LibraryDynamicPlaylistViewModel(
         viewModelScope.launch { dataStoreManager.putString(DOWNLOAD_SORT_KEY, sort.stored()) }
     }
 
+    private val localFiles = MutableStateFlow<List<LocalAudio>?>(null)
+
+    /** The phone's own music files, null until [readLocal] has answered. */
+    val local: StateFlow<LocalMusic?> =
+        localFiles
+            .filterNotNull()
+            .map(::LocalMusic)
+            .flowOn(Dispatchers.Default)
+            .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+
+    /** Asked again each time the page comes back: a file may have come or gone meanwhile. */
+    fun readLocal() {
+        viewModelScope.launch { localFiles.value = readLocalAudio() ?: localFiles.value.orEmpty() }
+    }
+
+    private fun localSongs(pick: LocalMusic.() -> List<LocalSong>) = local.filterNotNull().map { music -> music.pick().map { it.song } }
+
     /** Null until the first read lands, so the page can tell "loading" from "empty". */
     val songs: StateFlow<List<SongEntity>?> =
         type
@@ -97,6 +118,9 @@ class LibraryDynamicPlaylistViewModel(
                     is LibraryDynamicPlaylistType.ArtistLiked ->
                         songRepository.getLikedSongsByArtist(t.channelId).map { it.newestLikedFirst() }
                     LibraryDynamicPlaylistType.Followed -> flowOf(emptyList())
+                    LibraryDynamicPlaylistType.Local -> localSongs { songs }
+                    is LibraryDynamicPlaylistType.LocalAlbum -> localSongs { albums.find { it.id == t.id }?.songs.orEmpty() }
+                    is LibraryDynamicPlaylistType.LocalArtist -> localSongs { artists.find { it.name == t.name }?.songs.orEmpty() }
                 }
             }.flowOn(Dispatchers.Default)
             // Room re-emits on any change to the song table (download progress every 500 ms); an
@@ -155,7 +179,7 @@ class LibraryDynamicPlaylistViewModel(
      * with the playing queue's name to show Pause.
      */
     fun queueName(type: LibraryDynamicPlaylistType): String {
-        val name = getString(type.name())
+        val name = type.ownTitle() ?: getString(type.name())
         return if (type is LibraryDynamicPlaylistType.ArtistLiked) listOfNotNull(name, artist.value?.name).joinToString(" · ") else name
     }
 

@@ -2,6 +2,7 @@
 
 package com.simohypers.limusic.ui.screen.player
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.utils.Ai
 import com.simohypers.limusic.ui.component.aiFilter
 import androidx.compose.animation.Animatable
@@ -946,10 +947,15 @@ fun NowPlayingScreenContent(
                 viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToPlaylist(playlist.id))
                 showAddToPlaylistDirectly = false
             },
-            onYTPlaylistClick = { playlist ->
-                viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(playlist.browseId))
-                showAddToPlaylistDirectly = false
-            },
+            onYTPlaylistClick =
+                if (uiState.songUIState.videoId.isLocalSong()) {
+                    null
+                } else {
+                    { playlist ->
+                        viewModel.onUIEvent(NowPlayingBottomSheetUIEvent.AddToYouTubePlaylist(playlist.browseId))
+                        showAddToPlaylistDirectly = false
+                    }
+                },
             videoId = uiState.songUIState.videoId,
         )
     }

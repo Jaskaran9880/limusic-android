@@ -151,6 +151,7 @@ fun LibraryScreen(
     val favoritePodcasts by viewModel.favoritePodcasts.collectAsStateWithLifecycle()
     val recentlyAdded by viewModel.recentlyAdded.collectAsStateWithLifecycle()
     val libraryOverview by viewModel.libraryOverview.collectAsStateWithLifecycle()
+    val localMusic by viewModel.localMusic.collectAsStateWithLifecycle()
     val unsyncedCount by viewModel.unsyncedCount.collectAsStateWithLifecycle()
     val syncing by viewModel.syncing.collectAsStateWithLifecycle()
     val newReleases by viewModel.newReleases.collectAsStateWithLifecycle()
@@ -209,6 +210,7 @@ fun LibraryScreen(
         when (currentFilter) {
             LibraryChipType.YOUR_LIBRARY -> {
                 viewModel.getRecentlyAdded()
+                viewModel.getLocalMusic()
                 loadPlaylists(false)
             }
 
@@ -285,6 +287,7 @@ fun LibraryScreen(
                             LibraryTilingBox(
                                 navController,
                                 libraryOverview,
+                                localMusic,
                                 signedIn = loggedIn,
                                 onOpenArtists = { viewModel.setCurrentScreen(LibraryChipType.ARTISTS) },
                             )

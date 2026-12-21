@@ -322,13 +322,15 @@ fun LimusicMiniPlayer(
                     MiniPlayerTrack(song = neighbour, remoteDevice = null, isPlaying = false, waitingForNetwork = false, suggested = track?.suggested == true)
                 }
             }
-            IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.ToggleLike) }) {
-                Icon(
-                    imageVector = if (control.isLiked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
-                    contentDescription = null,
-                    tint = if (control.isLiked) MaterialTheme.colorScheme.primary else onBackground,
-                    modifier = Modifier.size(22.dp),
-                )
+            if (!control.isLocalSong) {
+                IconButton(onClick = { sharedViewModel.onUIEvent(UIEvent.ToggleLike) }) {
+                    Icon(
+                        imageVector = if (control.isLiked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder,
+                        contentDescription = null,
+                        tint = if (control.isLiked) MaterialTheme.colorScheme.primary else onBackground,
+                        modifier = Modifier.size(22.dp),
+                    )
+                }
             }
             Box(
                 Modifier

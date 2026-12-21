@@ -811,6 +811,7 @@
     <string name="ltd_camera_none">This device has no camera. Type the code instead.</string>
     <string name="ltd_camera_failed">The camera couldn’t start. Another app may be using it.</string>
     <string name="song_info">Song info</string>
+    <string name="song_info_file">File</string>
     <string name="song_info_plays">Plays</string>
     <string name="song_info_likes">Likes</string>
     <string name="song_info_uploaded">Uploaded</string>
@@ -1327,4 +1328,13 @@
     <string name="spotify_import_error_not_found">Couldn't find that on YouTube Music.</string>
     <string name="spotify_import_error_signed_out">Your YouTube Music sign-in expired. Sign in again and try again.</string>
     <string name="spotify_import_error_cooldown">YouTube Music asked Limusic to slow down, so imports are paused until %1$s. Everything found so far is saved.</string>
+    <string name="local_music">Local music</string>
+    <string name="local_music_ask_title">Your own music files</string>
+    <string name="local_music_ask_hint">Limusic can play the music files already on this phone. It needs your permission to find them, and they never leave this phone.</string>
+    <string name="local_music_allow">Allow access to music</string>
+    <string name="empty_local_title">No music files here</string>
+    <string name="empty_local_hint">Songs you copy to this phone show up on this page. The ones you download in Limusic are in Downloads.</string>
+    <string name="various_artists">Various artists</string>
+    <string name="local_song_unplayable">Can't play %1$s. The file is gone, or this phone can't play its format.</string>
+    <string name="local_song_stays_here">Music files on this phone only play on this phone.</string>
 </resources>

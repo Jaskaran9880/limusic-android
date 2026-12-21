@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.mediaservice
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.mediaservice.queue.twinPositionMs
 import com.simohypers.limusic.domain.mediaservice.queue.switchVersion
 import com.simohypers.limusic.domain.mediaservice.queue.learnTwin
@@ -488,6 +489,7 @@ internal class MediaServiceHandlerImpl(
                 mediaItem.mediaId
             }
         newPlay(videoId)
+        _controlState.update { it.copy(isLocalSong = videoId.isLocalSong()) }
         val track =
             queueData.value.data.listTracks
                 .find { it.videoId == videoId }
@@ -724,12 +726,14 @@ internal class MediaServiceHandlerImpl(
                         ?.liked ?: false
                 Logger.d("Check liked", liked.toString())
                 _controlState.value = _controlState.value.copy(isLiked = liked)
+                // A file on the phone has no like and no radio.
+                val onYouTube = !id.isLocalSong()
                 onUpdateNotification.invoke(
-                    listOf(
-                        GenericCommandButton.Like(liked),
+                    listOfNotNull(
+                        GenericCommandButton.Like(liked).takeIf { onYouTube },
                         GenericCommandButton.Shuffle(isShuffled = _controlState.value.isShuffle, isDynamic = _controlState.value.isDynamicShuffle),
                         GenericCommandButton.Repeat(repeatState = _controlState.value.repeatState),
-                        GenericCommandButton.Radio,
+                        GenericCommandButton.Radio.takeIf { onYouTube },
                     ),
                 )
             }
@@ -1110,7 +1114,7 @@ internal class MediaServiceHandlerImpl(
         play: Boolean,
     ) {
         val gen = ++generation
-        val radio = autoplayOn()
+        val radio = autoplayOn() && !seed.videoId.isLocalSong()
         q.startSong(seed, player.contentPosition, radio, stickyShuffle, gen)
         playlistType = PlaylistType.RADIO
         player.albumTrackIds = emptySet()
@@ -1203,7 +1207,7 @@ internal class MediaServiceHandlerImpl(
     /** The notification's Radio button: a radio on the playing song, behind it. */
     override fun toggleRadio() {
         coroutineScope.launch {
-            val track = q.items.getOrNull(q.current) ?: return@launch
+            val track = q.items.getOrNull(q.current)?.takeIf { !it.videoId.isLocalSong() } ?: return@launch
             val seed = "RDAMVM${track.videoId}"
             val page = radioPage(track.videoId, seed) ?: return@launch
             startRadio(page, page.indexOfFirst { it.videoId == track.videoId }.coerceAtLeast(0), track.videoId, seed, "${track.title} Radio", true)
@@ -1275,13 +1279,14 @@ internal class MediaServiceHandlerImpl(
 
     /**
      * Autoplay: with two or fewer tracks left, top the queue up from the playlist's radio, or the
-     * last track's. Returns how many tracks landed. Nothing under repeat (the queue never ends) or
-     * while this queue's own radio is still being fetched.
+     * last track's. Returns how many tracks landed. Nothing under repeat (the queue never ends),
+     * while this queue's own radio is still being fetched, or after a file on the phone: YouTube has
+     * no radio for it, unless the queue came from a playlist that has one.
      */
     private suspend fun extendQueueRadio(gen: Long = generation): Int {
         if (extending || !autoplayOn() || q.hydrating == gen || player.repeatMode != PlayerConstants.REPEAT_MODE_OFF) return 0
         if (q.items.size - q.current > 2) return 0
-        val last = q.items.lastOrNull() ?: return 0
+        val last = q.items.lastOrNull { q.radioSeed == null || !it.videoId.isLocalSong() }?.takeIf { !it.videoId.isLocalSong() } ?: return 0
         val seed = q.radioSeed ?: "RDAMVM${last.videoId}"
         val own = "RDAMVM${last.videoId}"
         extending = true
@@ -1322,7 +1327,7 @@ internal class MediaServiceHandlerImpl(
     private suspend fun topUpSuggestions() {
         if (followingRoom || PlaybackRefusals.blocked.value != null) return
         val epoch = q.epoch
-        val anchor = q.suggestionAnchor(shuffleWhole) ?: return
+        val anchor = q.suggestionAnchor(shuffleWhole)?.takeIf { !it.isLocalSong() } ?: return
         if (q.suggestDry == (epoch to anchor) || q.suggestInflight == epoch) return
         val seed = q.radioSeed ?: return
         q.suggestInflight = epoch
@@ -2008,22 +2013,23 @@ internal class MediaServiceHandlerImpl(
             else -> {
                 Logger.e("Player Error", "onPlayerError (${error.errorCode}): ${error.message}")
                 pushPlayerError(error)
-                // YouTube refused this song (taken down, region locked): skip it like desktop does.
+                // YouTube refused this song (taken down, region locked), or it is a file on the phone that
+                // is gone or can't be decoded: skip it like desktop does.
                 // Not on a bot check, which refuses every song (it is what blocked holds); not past the
                 // last track, where repeat-all would spin on a queue that never plays; not as a room
                 // guest, whose host decides what plays.
                 val refusal = error.refusal
                 val skipped = q.items.getOrNull(q.current)
-                if (refusal != null && refusal != PlaybackRefusals.blocked.value && !followingRoom &&
-                    skipped != null && q.current + 1 < q.items.size
-                ) {
-                    Logger.w("Player Error", "Skipping ${skipped.videoId}: $refusal")
-                    if (isAppInForeground()) showToast(ToastType.PlaybackSkipped(skipped.title, refusal))
+                val badFile = skipped?.takeIf { it.videoId.isLocalSong() }?.let { ToastType.LocalSongUnplayable(it.title) }
+                val skipToast = badFile ?: refusal?.takeIf { it != PlaybackRefusals.blocked.value }?.let { ToastType.PlaybackSkipped(skipped?.title.orEmpty(), it) }
+                if (skipToast != null && !followingRoom && skipped != null && q.current + 1 < q.items.size) {
+                    Logger.w("Player Error", "Skipping ${skipped.videoId}: ${refusal ?: error.errorCodeName}")
+                    if (isAppInForeground()) showToast(skipToast)
                     playIndex(q.current + 1)
                     return
                 }
                 if (isAppInForeground()) {
-                    showToast(error.refusal?.let(ToastType::PlaybackRefused) ?: ToastType.PlayerError(error.errorCodeName))
+                    showToast(badFile ?: error.refusal?.let(ToastType::PlaybackRefused) ?: ToastType.PlayerError(error.errorCodeName))
                 } else {
                     Logger.d("Player Error", "App is not in foreground, skipping toast")
                 }

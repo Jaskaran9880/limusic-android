@@ -306,6 +306,14 @@ class MainActivity : AppCompatActivity() {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.PLAYBACK_SKIPPED, type.title, type.reason) }
                     }
 
+                    is ToastType.LocalSongUnplayable -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.LOCAL_SONG_UNPLAYABLE, type.title) }
+                    }
+
+                    is ToastType.LocalSongStaysHere -> {
+                        runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.LOCAL_SONG_STAYS_HERE) }
+                    }
+
                     is ToastType.YouTubeWriteFailed -> {
                         runBlocking { ComposeResUtils.getResString(ComposeResUtils.StringType.YOUTUBE_WRITE_FAILED) }
                     }

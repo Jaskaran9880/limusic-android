@@ -1646,10 +1646,12 @@ fun NowPlayingContentSpotify(
                             }
                         }
                         Spacer(modifier = Modifier.width(15.dp))
-                        HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
-                            actions.onUIEvent(UIEvent.ToggleLike)
+                        if (!state.controllerState.isLocalSong) {
+                            HeartCheckBox(checked = state.controllerState.isLiked, size = 30) {
+                                actions.onUIEvent(UIEvent.ToggleLike)
+                            }
+                            Spacer(modifier = Modifier.width(15.dp))
                         }
-                        Spacer(modifier = Modifier.width(15.dp))
                         Crossfade(targetState = state.timelineState.loading, label = "") {
                             if (it) {
                                 Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
@@ -1803,9 +1805,11 @@ internal fun NowPlayingTrackInfoRow(
                 }
             }
         }
-        Spacer(modifier = Modifier.size(12.dp))
-        HeartCheckBox(checked = state.controllerState.isLiked, size = 32) {
-            actions.onUIEvent(UIEvent.ToggleLike)
+        if (!state.controllerState.isLocalSong) {
+            Spacer(modifier = Modifier.size(12.dp))
+            HeartCheckBox(checked = state.controllerState.isLiked, size = 32) {
+                actions.onUIEvent(UIEvent.ToggleLike)
+            }
         }
     }
 }

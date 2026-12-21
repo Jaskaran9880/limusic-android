@@ -100,7 +100,8 @@ fun Modifier.heartBurst(
 /**
  * Double tap to like, for a player's artwork: a white heart pops up in the middle, overshooting a
  * little, holds, then fades, with the like button's sparks flying off it. A double tap only ever
- * likes; on a song already liked it just plays again, so unliking stays on the heart button.
+ * likes; on a song already liked it just plays again, so unliking stays on the heart button. With
+ * no [onLike] (a music file on the phone) it does nothing.
  *
  * [onTap] keeps a single tap's own job where the area had one (showing the controls over a canvas
  * or a video). That tap then waits out the double-tap window before it fires. [onLongPress] is the
@@ -109,7 +110,7 @@ fun Modifier.heartBurst(
 @Composable
 fun Modifier.doubleTapToLike(
     liked: Boolean,
-    onLike: () -> Unit,
+    onLike: (() -> Unit)?,
     onTap: (() -> Unit)? = null,
     onLongPress: (() -> Unit)? = null,
 ): Modifier {
@@ -125,7 +126,7 @@ fun Modifier.doubleTapToLike(
     val haptics = LocalHapticFeedback.current
 
     return this
-        .pointerInput(onTap != null, onLongPress != null) {
+        .pointerInput(onTap != null, onLongPress != null, onLike != null) {
             detectTapGestures(
                 onTap = if (onTap != null) ({ latestOnTap?.invoke() }) else null,
                 onLongPress =
@@ -137,15 +138,20 @@ fun Modifier.doubleTapToLike(
                     } else {
                         null
                     },
-                onDoubleTap = {
-                    if (!latestLiked) latestOnLike()
-                    burst.fire()
-                    // snapTo cancels a pop still running, so a quick second double tap restarts it.
-                    scope.launch {
-                        pop.snapTo(0f)
-                        pop.animateTo(1f, tween(POP_MS, easing = LinearEasing))
-                    }
-                },
+                onDoubleTap =
+                    if (onLike != null) {
+                        {
+                            if (!latestLiked) latestOnLike?.invoke()
+                            burst.fire()
+                            // snapTo cancels a pop still running, so a quick second double tap restarts it.
+                            scope.launch {
+                                pop.snapTo(0f)
+                                pop.animateTo(1f, tween(POP_MS, easing = LinearEasing))
+                            }
+                        }
+                    } else {
+                        null
+                    },
             )
         }.drawWithContent {
             drawContent()

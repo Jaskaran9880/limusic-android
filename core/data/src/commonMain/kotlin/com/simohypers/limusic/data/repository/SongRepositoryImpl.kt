@@ -1,5 +1,6 @@
 package com.simohypers.limusic.data.repository
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.data.db.datasource.LocalDataSource
 import com.simohypers.limusic.data.di.LOCAL_PLAYER_HANDLER
@@ -279,6 +280,8 @@ internal class SongRepositoryImpl(
         likeStatus: Int,
     ): Boolean =
         withContext(Dispatchers.Main) {
+            // YouTube Music has no such song to like.
+            if (videoId.isLocalSong()) return@withContext true
             likeEpoch++
             val song = localDataSource.getSong(videoId)
             localDataSource.updateLiked(likeStatus, videoId)
@@ -314,6 +317,7 @@ internal class SongRepositoryImpl(
         disliked: Boolean,
     ): Boolean =
         withContext(Dispatchers.Main) {
+            if (videoId.isLocalSong()) return@withContext true
             likeEpoch++
             // removelike clears a dislike the same way it clears a like.
             val written = withContext(Dispatchers.IO) { if (disliked) youTube.dislike(videoId) else youTube.removeFromLiked(videoId) }
@@ -512,7 +516,7 @@ internal class SongRepositoryImpl(
                         videoId
                     }
                 // The player asks before a queue is restored, with no track yet: nothing to look up.
-                if (id.isBlank()) return@flow emit(null)
+                if (id.isBlank() || id.isLocalSong()) return@flow emit(null)
                 youTube
                     .getSongInfo(id)
                     .onSuccess { songInfo ->
@@ -555,7 +559,7 @@ internal class SongRepositoryImpl(
         }
 
     override suspend fun refreshLikeFromYouTube(videoId: String): Track? {
-        if (!librarySync.loggedIn()) return null
+        if (!librarySync.loggedIn() || videoId.isLocalSong()) return null
         val epoch = likeEpoch
         val info = withContext(Dispatchers.IO) { youTube.getWatchInfo(videoId) }.getOrNull() ?: return null
         val row = info.row?.toTrack()
@@ -639,6 +643,7 @@ internal class SongRepositoryImpl(
     private fun SongEntity.missesLinks() = artistId.orEmpty().none { it.isNotBlank() } || albumId.isNullOrBlank()
 
     override suspend fun fillMissingLinks(videoId: String) {
+        if (videoId.isLocalSong()) return
         val song = localDataSource.getSong(videoId) ?: return
         if (!song.missesLinks() || !linkLookups.add(videoId)) return
         val row = withContext(Dispatchers.IO) { youTube.getWatchInfo(videoId) }.getOrNull()?.row ?: return

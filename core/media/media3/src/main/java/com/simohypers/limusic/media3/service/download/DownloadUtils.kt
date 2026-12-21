@@ -24,6 +24,7 @@ import coil3.imageLoader
 import coil3.request.CachePolicy
 import coil3.request.ErrorResult
 import coil3.request.ImageRequest
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.entities.DownloadState
 import com.simohypers.limusic.domain.data.entities.SongEntity
@@ -223,6 +224,7 @@ internal class DownloadUtils(
      * the audio alone otherwise (MergingMediaSourceFactory.isVideoUnreachable).
      */
     override suspend fun downloadTracks(songs: List<SongEntity>): List<String> {
+        val songs = songs.filterNot { it.videoId.isLocalSong() }
         if (songs.isEmpty()) return emptyList()
         // A download's state lives on its song row, and a playlist page may not have saved every one.
         songRepository.insertSongs(songs)

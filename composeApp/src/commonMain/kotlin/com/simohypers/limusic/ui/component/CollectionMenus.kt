@@ -1,5 +1,6 @@
 package com.simohypers.limusic.ui.component
 
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.domain.utils.Ai
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -46,7 +47,7 @@ import limusic.composeapp.generated.resources.move_to_youtube_music
 // the sheet opened are all gone. Callers wrap them in key(request) so a new ⋮ tap always gets a
 // fresh menu, even while an earlier one still waits on a fetch.
 
-/** The Save to playlist picker: a local playlist (never [exceptLocalId]) or one of the account's. */
+/** The Save to playlist picker: a local playlist (never [exceptLocalId]) or, with no file of the phone's in it, one of the account's. */
 @Composable
 fun SaveTracksSheet(
     tracks: List<Track>,
@@ -63,7 +64,12 @@ fun SaveTracksSheet(
         listYouTubePlaylist = youTubePlaylists,
         onDismiss = onDismiss,
         onClick = { playlist -> selectionViewModel.addTracksToPlaylist(playlist.id, tracks) },
-        onYTPlaylistClick = { playlist -> selectionViewModel.addTracksToYouTubePlaylist(playlist.browseId, tracks) },
+        onYTPlaylistClick =
+            if (tracks.any { it.videoId.isLocalSong() }) {
+                null
+            } else {
+                { playlist -> selectionViewModel.addTracksToYouTubePlaylist(playlist.browseId, tracks) }
+            },
     )
 }
 
@@ -270,8 +276,10 @@ fun LocalPlaylistMenu(
                 viewModel.withFullTracks(onDone = { fetching = false }) { saveTracks = it }
             },
             onEditPlaylist = { editing = true },
-            // Signed in only, and not for a playlist synced back when Sync kept both copies.
-            onMoveToYouTube = { moving = true }.takeIf { signedIn == DataStoreManager.TRUE && uiState.ytPlaylistId == null },
+            // Signed in only, not for a playlist synced back when Sync kept both copies, nor for one
+            // with music files in it: they can't go along.
+            onMoveToYouTube =
+                { moving = true }.takeIf { signedIn == DataStoreManager.TRUE && uiState.ytPlaylistId == null && !uiState.hasLocalSongs },
             onDelete = { deleting = true },
             onRemoveShortcut = onRemoveShortcut,
             onAddShortcut = onAddShortcut,

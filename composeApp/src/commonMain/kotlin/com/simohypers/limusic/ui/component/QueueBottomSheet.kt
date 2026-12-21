@@ -208,7 +208,7 @@ fun QueueBottomSheet(
                                 title = item.metadata.title.orEmpty(),
                                 artist = item.metadata.artist.orEmpty(),
                                 liked = control.isLiked,
-                                onLike = musicServiceHandler::toggleLike,
+                                onLike = if (control.isLocalSong) null else musicServiceHandler::toggleLike,
                                 onMore = { nowPlayingMore = true },
                             )
                         }
@@ -561,14 +561,14 @@ private data class QueueEntry(
     val index: Int,
 )
 
-/** The song playing: cover, title and artist, then add to playlist (when given), like and its menu. */
+/** The song playing: cover, title and artist, then add to playlist and like (when given) and its menu. */
 @Composable
 internal fun SongHeader(
     thumbnail: String?,
     title: String,
     artist: String,
     liked: Boolean,
-    onLike: () -> Unit,
+    onLike: (() -> Unit)?,
     onMore: () -> Unit,
     onAddToPlaylist: (() -> Unit)? = null,
 ) {
@@ -591,8 +591,10 @@ internal fun SongHeader(
                 Icon(LimusicIcons.PlaylistAdd, contentDescription = null, tint = colors.content)
             }
         }
-        IconButton(onClick = onLike, modifier = Modifier.size(40.dp)) {
-            Icon(if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder, contentDescription = null, tint = colors.content)
+        if (onLike != null) {
+            IconButton(onClick = onLike, modifier = Modifier.size(40.dp)) {
+                Icon(if (liked) LimusicIcons.Favorite else LimusicIcons.FavoriteBorder, contentDescription = null, tint = colors.content)
+            }
         }
         IconButton(onClick = onMore, modifier = Modifier.size(40.dp)) {
             Icon(LimusicIcons.MoreVert, contentDescription = null, tint = colors.content)

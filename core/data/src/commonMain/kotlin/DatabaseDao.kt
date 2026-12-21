@@ -1167,18 +1167,21 @@ interface DatabaseDao {
         }
     }
 
-    /** This phone's own plays from [since] on, oldest first, with what their song rows know. */
+    /**
+     * This phone's own plays from [since] on, oldest first, with what their song rows know, for the
+     * linked devices. Not a file's (LOCAL_SONG): its id is a path, and it plays only here.
+     */
     @Query(
         "SELECT l.videoId, l.playedAt, l.secs, s.title, s.artistName, s.artistId, s.albumName, s.albumId, " +
             "s.durationSeconds, s.thumbnails, s.videoType FROM listens l LEFT JOIN song s ON s.videoId = l.videoId " +
-            "WHERE l.origin = '' AND l.playedAt >= :since ORDER BY l.playedAt, l.id LIMIT :limit",
+            "WHERE l.origin = '' AND l.videoId NOT LIKE 'LOCAL:%' AND l.playedAt >= :since ORDER BY l.playedAt, l.id LIMIT :limit",
     )
     suspend fun getOwnListensSince(
         since: Long,
         limit: Int,
     ): List<ListenRow>
 
-    @Query("SELECT COUNT(*) FROM listens WHERE origin = ''")
+    @Query("SELECT COUNT(*) FROM listens WHERE origin = '' AND videoId NOT LIKE 'LOCAL:%'")
     fun ownListenCount(): Flow<Int>
 
     /** Every play's time, for the stats page. A Flow so the page follows new plays and synced ones. */

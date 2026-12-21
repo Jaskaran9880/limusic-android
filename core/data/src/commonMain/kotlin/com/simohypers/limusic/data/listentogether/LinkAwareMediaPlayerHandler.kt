@@ -1,6 +1,7 @@
 package com.simohypers.limusic.data.listentogether
 
 import com.simohypers.limusic.common.Config
+import com.simohypers.limusic.common.isLocalSong
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.domain.data.entities.NewFormatEntity
 import com.simohypers.limusic.domain.data.entities.SongEntity
@@ -174,6 +175,7 @@ class LinkAwareMediaPlayerHandler(
                     isDynamicShuffle = shuffle != false && link.playerQueue?.dynamic == true,
                     repeatState = (repeat ?: link.playerQueue?.repeat).toRepeatState(),
                     isLiked = song?.liked == true && song.videoId == link.track?.id,
+                    isLocalSong = link.track?.id?.isBlank() == true,
                     isNextAvailable = true,
                     isPreviousAvailable = true,
                     isCrossfading = false,
@@ -340,7 +342,8 @@ class LinkAwareMediaPlayerHandler(
                 is SongEntity -> anyTrack.toTrack()
                 else -> return
             }
-        val list = data?.listTracks.orEmpty()
+        if (listOf(track).sendable().isEmpty()) return
+        val list = data?.listTracks.orEmpty().filterNot { it.videoId.isLocalSong() }
         val single = data == null || type !in LIST_CLICKS || list.size < 2
         if (remote.value == null) {
             // A guest, as on desktop: one song joins the host's queue; a list or a radio is the host's to start.
@@ -409,7 +412,8 @@ class LinkAwareMediaPlayerHandler(
     ) {
         if (suggestToHost(tracks)) return
         if (remote.value == null) return local.playNext(tracks, from)
-        deviceLink.remote(LinkRemote.PlayNext(tracks.map { it.toRoomTrack() }, from))
+        val sent = tracks.sendable().ifEmpty { return }
+        deviceLink.remote(LinkRemote.PlayNext(sent.map { it.toRoomTrack() }, from))
     }
 
     override suspend fun addToQueue(
@@ -418,7 +422,8 @@ class LinkAwareMediaPlayerHandler(
     ) {
         if (suggestToHost(tracks)) return
         if (remote.value == null) return local.addToQueue(tracks, from)
-        deviceLink.remote(LinkRemote.AddToQueue(tracks.map { it.toRoomTrack() }, from))
+        val sent = tracks.sendable().ifEmpty { return }
+        deviceLink.remote(LinkRemote.AddToQueue(sent.map { it.toRoomTrack() }, from))
     }
 
     override fun clearQueued() {
@@ -438,9 +443,13 @@ class LinkAwareMediaPlayerHandler(
     /** True when this phone is a guest in a room, after handing [tracks] to the host. */
     private fun suggestToHost(tracks: List<Track>): Boolean {
         if (!isGuest()) return false
-        listenTogether.suggestTracks(tracks.map { it.toRoomTrack() })
+        listenTogether.suggestTracks(tracks.sendable().ifEmpty { return true }.map { it.toRoomTrack() })
         return true
     }
+
+    /** What another device can play: a file on this phone stays here, which a toast says when nothing else is left. */
+    private fun List<Track>.sendable(): List<Track> =
+        filterNot { it.videoId.isLocalSong() }.also { if (it.isEmpty() && isNotEmpty()) showToast(ToastType.LocalSongStaysHere) }
 
     private fun isGuest(): Boolean = listenTogether.room.value.let { it.inRoom && !it.isHost }
 
