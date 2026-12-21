@@ -8,14 +8,17 @@ import android.content.IntentFilter
 import android.content.pm.PackageInstaller
 import android.os.Build
 import androidx.core.content.ContextCompat
+import androidx.core.content.FileProvider
 import androidx.core.content.IntentCompat
 import com.simohypers.limusic.common.AppVisible
+import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.filterNotNull
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.koin.mp.KoinPlatform.getKoin
@@ -36,7 +39,13 @@ actual suspend fun downloadAndInstallApk(
     return try {
         val apk = download(context, url, sha256, userAgent, onProgress)
         onProgress(1f)
-        install(context, apk)
+        val ended = install(context, apk) ?: return null
+        // Some ROMs abort session installs without ever asking (HyperOS, #142), and the abort
+        // looks the same as a Cancel. The installer screen that took the APK the first time
+        // takes it now; someone who did press Cancel sees one more prompt.
+        Logger.w(TAG, "Session install ended ($ended); opening the system installer")
+        openSystemInstaller(context, apk)
+        null
     } catch (e: Exception) {
         e.message ?: e.toString()
     }
@@ -90,7 +99,8 @@ private suspend fun download(
     }
 
 /**
- * Hands [apk] to the system installer and waits for its verdict. The first update asks the user
+ * Hands [apk] to the system installer and waits for its verdict: null on success, else what the
+ * installer said (an abort included). The first update asks the user
  * (and, before that, for permission to install apps from Limusic); once Limusic has installed
  * itself, Android 12+ updates it without asking.
  */
@@ -107,14 +117,17 @@ private suspend fun install(
                 c: Context,
                 intent: Intent,
             ) {
-                when (val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)) {
+                val status = intent.getIntExtra(PackageInstaller.EXTRA_STATUS, PackageInstaller.STATUS_FAILURE)
+                val message = intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE)
+                Logger.i(TAG, "Installer status $status: $message")
+                when (status) {
                     PackageInstaller.STATUS_PENDING_USER_ACTION ->
                         prompt.value =
                             IntentCompat
                                 .getParcelableExtra(intent, Intent.EXTRA_INTENT, Intent::class.java)
                                 ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-                    PackageInstaller.STATUS_SUCCESS, PackageInstaller.STATUS_FAILURE_ABORTED -> verdict.complete(null)
-                    else -> verdict.complete(intent.getStringExtra(PackageInstaller.EXTRA_STATUS_MESSAGE) ?: "status $status")
+                    PackageInstaller.STATUS_SUCCESS -> verdict.complete(null)
+                    else -> verdict.complete(message ?: "status $status")
                 }
             }
         }
@@ -164,3 +177,20 @@ private suspend fun install(
         context.unregisterReceiver(receiver)
     }
 }
+
+/** The installer screen a file manager opens; no verdict comes back, a finished install ends this process. */
+private suspend fun openSystemInstaller(
+    context: Context,
+    apk: File,
+) {
+    val uri = FileProvider.getUriForFile(context, "${context.packageName}.FileProvider", apk)
+    val intent =
+        Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+    // Android drops an activity started while Limusic is in the background.
+    AppVisible.state.first { it }
+    context.startActivity(intent)
+}
+
+private const val TAG = "Updater"
