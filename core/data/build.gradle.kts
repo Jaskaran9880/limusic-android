@@ -50,6 +50,7 @@ kotlin {
                 implementation(projects.listenTogether)
 
                 implementation(projects.lastfm)
+                implementation(projects.listenbrainz)
 
                 implementation(libs.kotlin.stdlib)
                 // Add KMP dependencies here

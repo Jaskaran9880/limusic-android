@@ -130,11 +130,17 @@ import com.simohypers.limusic.ui.navigation.destination.home.WhatsNewDestination
 import com.simohypers.limusic.ui.navigation.destination.home.DiscordSettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LyricsSourcesDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LastfmSettingsDestination
+import com.simohypers.limusic.ui.navigation.destination.home.ListenbrainzSettingsDestination
 import limusic.composeapp.generated.resources.lastfm_not_connected
 import limusic.composeapp.generated.resources.lastfm_paused
 import com.simohypers.limusic.ui.navigation.destination.home.SettingsSectionDestination
 import com.simohypers.limusic.ui.icon.Discord
 import com.simohypers.limusic.ui.icon.Lastfm
+import com.simohypers.limusic.ui.icon.Listenbrainz
+import com.simohypers.limusic.ui.icon.ListenbrainzOrange
+import limusic.composeapp.generated.resources.listenbrainz_not_connected
+import limusic.composeapp.generated.resources.listenbrainz_paused
+import limusic.composeapp.generated.resources.listenbrainz_scrobbling_as
 import limusic.composeapp.generated.resources.lastfm_approve_in_browser
 import limusic.composeapp.generated.resources.lastfm_scrobbling_as
 import limusic.composeapp.generated.resources.discord_not_signed_in
@@ -1520,6 +1526,32 @@ fun SettingScreen(
                                     onClick = { navController.navigate(LastfmSettingsDestination) },
                                 )
                             }
+                        }
+
+                        val listenbrainzLoggedIn by viewModel.listenbrainzLoggedIn.collectAsStateWithLifecycle()
+                        val listenbrainzUsername by viewModel.listenbrainzUsername.collectAsStateWithLifecycle()
+                        val listenbrainzConfig by viewModel.listenbrainzConfig.collectAsStateWithLifecycle()
+                        SettingGroup(title = null) {
+                            SettingItem(
+                                title = "ListenBrainz",
+                                subtitle =
+                                    when {
+                                        listenbrainzLoggedIn && !listenbrainzConfig.enabled -> stringResource(Res.string.listenbrainz_paused)
+                                        listenbrainzLoggedIn -> stringResource(Res.string.listenbrainz_scrobbling_as, listenbrainzUsername)
+                                        else -> stringResource(Res.string.listenbrainz_not_connected)
+                                    },
+                                smallSubtitle = true,
+                                leading = {
+                                    Box(
+                                        Modifier.size(40.dp).clip(CircleShape).background(ListenbrainzOrange),
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(LimusicIcons.Listenbrainz, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
+                                    }
+                                },
+                                navigates = true,
+                                onClick = { navController.navigate(ListenbrainzSettingsDestination) },
+                            )
                         }
                     }
                     SettingsSection.DEVICES -> Unit

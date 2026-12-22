@@ -1228,6 +1228,29 @@ internal class DataStoreManagerImpl(
         Logger.i("Auth", if (sessionKey.isEmpty()) "Last.fm: session cleared" else "Last.fm: session saved")
     }
 
+    override val listenbrainzToken: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_TOKEN] ?: ""
+        }
+
+    override val listenbrainzUsername: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_USERNAME] ?: ""
+        }
+
+    override suspend fun setListenbrainzSession(
+        userToken: String,
+        username: String,
+    ) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LISTENBRAINZ_TOKEN] = userToken
+                settings[LISTENBRAINZ_USERNAME] = if (userToken.isEmpty()) "" else username
+            }
+        }
+        Logger.i("Auth", if (userToken.isEmpty()) "ListenBrainz: session cleared" else "ListenBrainz: session saved")
+    }
+
     // Auto Backup
     override val autoBackupEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
@@ -1373,6 +1396,9 @@ internal class DataStoreManagerImpl(
         val LASTFM_SESSION_KEY = stringPreferencesKey("lastfm_session_key")
         val LIMUSIC_LYRICS_TOKEN = stringPreferencesKey("limusic_lyrics_token")
         val LASTFM_USERNAME = stringPreferencesKey("lastfm_username")
+
+        val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
+        val LISTENBRAINZ_USERNAME = stringPreferencesKey("listenbrainz_username")
 
 
 

@@ -707,7 +707,7 @@
     <string name="settings_playback_hint">Chất lượng, bộ chỉnh âm, chuyển tiếp mượt</string>
     <string name="settings_lyrics_hint">Nguồn, kiểu chữ, phiên âm, độ trễ</string>
     <string name="settings_integrations">Tích hợp</string>
-    <string name="settings_integrations_hint">Discord, Last.fm</string>
+    <string name="settings_integrations_hint">Discord, Last.fm, ListenBrainz</string>
     <string name="settings_data">Dữ liệu</string>
     <string name="settings_data_hint">Tải xuống, bộ nhớ đệm, lịch sử, sao lưu</string>
     <string name="settings_downloads">Tải xuống</string>

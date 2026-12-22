@@ -322,7 +322,7 @@ fun LastfmSettingsScreen(
     SettingAlertDialog(viewModel)
 }
 
-private const val NEW_RULE = -1
+internal const val NEW_RULE = -1
 
 private val FIELDS =
     mapOf(
@@ -349,7 +349,7 @@ private fun presetOf(rule: ScrobbleRule): ScrobblePreset? = SCROBBLE_PRESETS.fir
  * losing it.
  */
 @Composable
-private fun Rules(
+internal fun Rules(
     cfg: ScrobbleConfig,
     track: ScrobbleTrack,
     onAdd: () -> Unit,
@@ -409,7 +409,7 @@ private fun Pill(text: String) {
 
 /** "Add rule": desktop's presets, one tap each, or a blank rule to write. */
 @Composable
-private fun PresetSheet(
+internal fun PresetSheet(
     cfg: ScrobbleConfig,
     onPick: (ScrobbleRule) -> Unit,
     onBlank: () -> Unit,
@@ -457,7 +457,7 @@ private fun PresetSheet(
  * rule alone makes of the playing track, so a pattern can be tried before it goes live.
  */
 @Composable
-private fun RuleSheet(
+internal fun RuleSheet(
     rule: ScrobbleRule,
     isNew: Boolean,
     track: ScrobbleTrack,
@@ -624,7 +624,7 @@ private fun grouped(n: Long): String =
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun NowScrobbling(
+internal fun NowScrobbling(
     track: ScrobbleTrack,
     thumbnail: String?,
     live: Boolean,
@@ -632,6 +632,10 @@ private fun NowScrobbling(
     signedIn: Boolean,
     positionMs: Long,
     durationMs: Long,
+    getsStringRes: org.jetbrains.compose.resources.StringResource = Res.string.lastfm_gets,
+    disconnectedStringRes: org.jetbrains.compose.resources.StringResource = Res.string.lastfm_status_disconnected,
+    pausedStringRes: org.jetbrains.compose.resources.StringResource = Res.string.lastfm_status_paused,
+    accentColor: Color = LastfmRed,
 ) {
     val r = remember(track, cfg) { resolve(track, cfg) }
     val at = if (live) scrobbleAt(durationMs / 1000.0, cfg) else null
@@ -670,10 +674,10 @@ private fun NowScrobbling(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(3.dp).height(46.dp).clip(CircleShape).background(if (r.skip == null) LastfmRed else MaterialTheme.colorScheme.outlineVariant))
+                Box(Modifier.width(3.dp).height(46.dp).clip(CircleShape).background(if (r.skip == null) accentColor else MaterialTheme.colorScheme.outlineVariant))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Caption(stringResource(Res.string.lastfm_gets))
+                    Caption(stringResource(getsStringRes))
                     Text(r.title, style = typo().titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOf(r.artist, r.album).filter { it.isNotBlank() }.joinToString(" · "),
@@ -683,16 +687,16 @@ private fun NowScrobbling(
                     )
                 }
             }
-            Tags(r)
+            Tags(r, accentColor)
             if (live && at != null) {
                 Spacer(Modifier.height(12.dp))
-                ScrobbleBar(positionMs, durationMs, at, done)
+                ScrobbleBar(positionMs, durationMs, at, done, accentColor)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = status(r, cfg, signedIn, live, at, done, durationMs),
+                text = status(r, cfg, signedIn, live, at, done, durationMs, disconnectedStringRes, pausedStringRes),
                 style = typo().bodySmall,
-                color = if (done && signedIn && cfg.enabled) LastfmRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (done && signedIn && cfg.enabled) accentColor else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -709,7 +713,7 @@ private fun Caption(
 /** Why the track scrobbles the way it does: the fix, the split, each rule that changed something. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Tags(r: Resolved) {
+private fun Tags(r: Resolved, accentColor: Color) {
     val tags =
         buildList {
             if (r.edit != null) add(stringResource(Res.string.lastfm_tag_edit))
@@ -722,8 +726,8 @@ private fun Tags(r: Resolved) {
             Text(
                 it,
                 style = typo().labelSmall,
-                color = LastfmRed,
-                modifier = Modifier.clip(CircleShape).background(LastfmRed.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
+                color = accentColor,
+                modifier = Modifier.clip(CircleShape).background(accentColor.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
             )
         }
     }
@@ -735,11 +739,12 @@ private fun ScrobbleBar(
     durationMs: Long,
     atSec: Double,
     done: Boolean,
+    accentColor: Color,
 ) {
     val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val mark = if (durationMs > 0) (atSec * 1000 / durationMs).toFloat().coerceIn(0f, 1f) else 1f
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val fill = if (done) LastfmRed else MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = if (done) accentColor else MaterialTheme.colorScheme.onSurfaceVariant
     BoxWithConstraints(Modifier.fillMaxWidth().height(12.dp)) {
         Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(4.dp).clip(CircleShape).background(track))
         Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(fill))
@@ -751,7 +756,7 @@ private fun ScrobbleBar(
                 .width(2.dp)
                 .height(12.dp)
                 .clip(CircleShape)
-                .background(LastfmRed),
+                .background(accentColor),
         )
     }
 }
@@ -766,10 +771,12 @@ private fun status(
     at: Double?,
     done: Boolean,
     durationMs: Long,
+    disconnectedStringRes: org.jetbrains.compose.resources.StringResource,
+    pausedStringRes: org.jetbrains.compose.resources.StringResource,
 ): String =
     when {
-        !signedIn -> stringResource(Res.string.lastfm_status_disconnected)
-        !cfg.enabled -> stringResource(Res.string.lastfm_status_paused)
+        !signedIn -> stringResource(disconnectedStringRes)
+        !cfg.enabled -> stringResource(pausedStringRes)
         r.skip == "edit" -> stringResource(Res.string.lastfm_status_skip_edit)
         r.skip == "incomplete" -> stringResource(Res.string.lastfm_status_incomplete)
         !live -> ""
@@ -785,7 +792,7 @@ private fun clockOf(sec: Double): String {
 
 /** A setting slider that saves when the finger lifts, not on every step of the drag. */
 @Composable
-private fun SliderRow(
+internal fun SliderRow(
     title: String,
     value: Int,
     range: IntRange,
