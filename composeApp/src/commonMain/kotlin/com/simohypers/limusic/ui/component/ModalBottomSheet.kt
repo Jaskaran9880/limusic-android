@@ -249,7 +249,6 @@ import limusic.composeapp.generated.resources.play
 import limusic.composeapp.generated.resources.play_next
 import limusic.composeapp.generated.resources.playback_speed
 import limusic.composeapp.generated.resources.playback_speed_pitch
-import limusic.composeapp.generated.resources.playback_speed_pitch_disabled
 import limusic.composeapp.generated.resources.processing
 import limusic.composeapp.generated.resources.queue
 import limusic.composeapp.generated.resources.radio
@@ -635,7 +634,6 @@ private fun NowPlayingBottomSheetContent(
     var sleepTimer by remember { mutableStateOf(false) }
     var isBottomSheetVisible by rememberSaveable { mutableStateOf(false) }
     var changePlaybackSpeedPitch by remember { mutableStateOf(false) }
-    val crossfadeEnabled by dataStoreManager.crossfadeEnabled.collectAsState(DataStoreManager.FALSE)
 
     LaunchedEffect(uiState) {
         if (uiState.songUIState.videoId.isNotEmpty() && !isBottomSheetVisible) {
@@ -939,13 +937,7 @@ private fun NowPlayingBottomSheetContent(
                         }
                         ActionButton(
                             icon = LimusicIcons.Speed,
-                            text =
-                                if (crossfadeEnabled != DataStoreManager.TRUE) {
-                                    Res.string.playback_speed_pitch
-                                } else {
-                                    Res.string.playback_speed_pitch_disabled
-                                },
-                            enable = crossfadeEnabled != DataStoreManager.TRUE,
+                            text = Res.string.playback_speed_pitch,
                         ) {
                             changePlaybackSpeedPitch = true
                         }
