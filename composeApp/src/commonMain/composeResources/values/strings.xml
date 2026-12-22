@@ -461,8 +461,7 @@
     <string name="could_not_load_song_info">Couldn't load song info</string>
     <string name="opening_link">Opening link</string>
     <string name="continue_playing">Continue Playing</string>
-    <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>
+    <string name="playback_speed_pitch"><![CDATA[Speed, pitch & reverb]]></string>
     <string name="playback_speed">Playback speed</string>
     <string name="pitch">Pitch</string>
     <string name="error_occurred">Error occurred</string>
