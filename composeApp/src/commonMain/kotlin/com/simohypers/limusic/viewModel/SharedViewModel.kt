@@ -177,6 +177,17 @@ class SharedViewModel(
         _fullscreenLyricsRequest.value = false
     }
 
+    // True while the player is showing its lyrics page. A wide screen held sideways turns the side
+    // panel into the full-screen Theater stage while set (App.kt); closing the stage clears it.
+    private val _lyricsOpen = MutableStateFlow(false)
+    val lyricsOpen: StateFlow<Boolean> = _lyricsOpen
+
+    fun setLyricsOpen(open: Boolean) {
+        _lyricsOpen.value = open
+        // Immersive restores its tab from the view model, so it would reopen Lyrics and the stage.
+        if (!open && _lastPlayerViewTab.value == "LYRICS") _lastPlayerViewTab.value = "MAIN"
+    }
+
     private var getFormatFlowJob: Job? = null
 
     var playlistId: MutableStateFlow<String?> = MutableStateFlow(null)
