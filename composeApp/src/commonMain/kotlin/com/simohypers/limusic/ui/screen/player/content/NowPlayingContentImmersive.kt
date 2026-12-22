@@ -161,7 +161,11 @@ fun NowPlayingContentImmersive(
                 ?: ImmersiveView.MAIN,
         )
     }
-    LaunchedEffect(viewState) { sharedViewModel.setLastPlayerViewTab(viewState.name) }
+    LaunchedEffect(viewState) {
+        sharedViewModel.setLastPlayerViewTab(viewState.name)
+        // On a wide screen Lyrics becomes the full-screen Theater stage (App.kt).
+        sharedViewModel.setLyricsOpen(viewState == ImmersiveView.LYRICS)
+    }
     // Back leaves Lyrics or Queue for the main view before it closes the player, as in Classic.
     PlatformBackHandler(enabled = viewState != ImmersiveView.MAIN) { viewState = ImmersiveView.MAIN }
     // The mini player's lyrics button opens this player on its Lyrics view, as Classic does.
