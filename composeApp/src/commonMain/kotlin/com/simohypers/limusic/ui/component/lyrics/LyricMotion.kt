@@ -70,8 +70,11 @@ import androidx.compose.ui.text.style.TextDirection
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.extension.ParsedRichSyncLine
 import java.text.BreakIterator
+import org.koin.compose.koinInject
 import kotlin.math.abs
 import kotlin.math.exp
 import kotlin.math.ln
@@ -434,7 +437,6 @@ internal class LyricLevels(
 private const val LIFT_EM = 0.05f
 private val LiftSpring = spring<Float>(dampingRatio = 0.6f, stiffness = 240f)
 
-// The glow on the word being sung: a soft copy of it under a text shadow, following the sweep.
 private const val GLOW_EM = 0.32f
 private const val GLOW_ALPHA = 0.55f
 
@@ -445,6 +447,9 @@ private const val GLOW_ALPHA = 0.55f
  * Words not sung yet read at [unsung] of the [ink] (read when drawn, so it can animate). Off the
  * sung line the words are plain [ink], dimmed by the line. [singleLine] keeps them on one row for a
  * marquee.
+ *
+ * The rise is scaled by the Animation intensity setting and the glow by the Glow intensity
+ * setting. Desktop's bounce is gone; the glow is unchanged.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -461,10 +466,15 @@ internal fun SungWords(
     maxLines: Int = Int.MAX_VALUE,
     singleLine: Boolean = false,
 ) {
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val animIntensity by dataStoreManager.lyricsAnimIntensity.collectAsStateWithLifecycle(150)
+    val glowIntensity by dataStoreManager.lyricsGlowIntensity.collectAsStateWithLifecycle(100)
+    val liftScale = animIntensity / 100f
+    val glowScale = glowIntensity / 100f
     val gap = with(LocalDensity.current) { (style.fontSize * WORD_GAP_EM).toDp() }
     val words: @Composable () -> Unit = {
         line.words.forEachIndexed { i, w ->
-            SungWord(w.text, w.startTimeMs, line.endOf(i), active, playhead, style, ink, unsung, glow)
+            SungWord(w.text, w.startTimeMs, line.endOf(i), active, playhead, style, ink, unsung, glow, liftScale, glowScale)
         }
     }
     if (singleLine) {
@@ -489,21 +499,29 @@ private fun SungWord(
     ink: Color,
     unsung: () -> Float,
     glow: Boolean,
+    liftScale: Float,
+    glowScale: Float,
 ) {
     val fontPx = with(LocalDensity.current) { style.fontSize.toPx() }
     val reached by remember(active, playhead, startMs) { derivedStateOf { active && playhead.value >= startMs } }
     val lift = animateFloatAsState(if (reached) 1f else 0f, LiftSpring, label = "wordLift")
     val held = remember(text, startMs, endMs) { heldLetters(text, startMs, endMs) }
-    Box(Modifier.graphicsLayer { translationY = -lift.value * LIFT_EM * fontPx }) {
+    Box(
+        Modifier.graphicsLayer {
+            // The spring lift stays up until its line is done. No per-frame playhead read here
+            // any more: the bounce that used to do it was the costliest part of the animation.
+            translationY = -lift.value * LIFT_EM * liftScale * fontPx
+        },
+    ) {
         if (held == null) {
-            SweptText(text, startMs, endMs, active, playhead, style, ink, unsung, glow)
+            SweptText(text, startMs, endMs, active, playhead, style, ink, unsung, glow, glowScale)
         } else {
             // A held word is its letters whether its line is sung or not, so it never reflows when
             // the line begins. Left to right inside a right-to-left line too: only left-to-right
             // scripts split.
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
                 Row {
-                    for (l in held) HeldLetter(l, endMs, active, playhead, style, ink, unsung, glow)
+                    for (l in held) HeldLetter(l, endMs, active, playhead, style, ink, unsung, glow, glowScale)
                 }
             }
         }
@@ -515,7 +533,8 @@ private enum class Phase { UNSUNG, SINGING, SUNG }
 /**
  * One run of text: dim before its time, swept during it, lit after; plain [ink] off the sung line.
  * With [glow] the run glows while it is sung, the glow cut at the sweep's front so it travels with
- * the singer, and lets go slowly once the run is sung.
+ * the singer, and lets go slowly once the run is sung. [glowScale] is the Glow intensity setting's
+ * share of the glow (1 at 100%).
  */
 @Composable
 private fun SweptText(
@@ -528,6 +547,7 @@ private fun SweptText(
     ink: Color,
     unsung: () -> Float,
     glow: Boolean,
+    glowScale: Float,
 ) {
     // Read off the playhead only when it changes, so a line recomposes as its words begin and end,
     // not every frame. Only the word being sung reads the playhead per frame, in its draw.
@@ -572,13 +592,13 @@ private fun SweptText(
                     } else {
                         Modifier.drawBehind {
                             val a = glowAlpha.value
-                            if (a <= 0f) return@drawBehind
+                            if (a <= 0f || glowScale <= 0f) return@drawBehind
                             val w = size.width
                             val rtl = glowLayout.getParagraphDirection(0) == ResolvedTextDirection.Rtl
                             val reach = if (phase == Phase.SINGING) front(w) else w + featherPx
                             val big = size.height * 2 + w
                             clipRect(left = if (rtl) w - reach else -big, top = -big, right = if (rtl) big else reach, bottom = big) {
-                                drawText(glowLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = GLOW_ALPHA * a), blurRadius = GLOW_EM * fontPx))
+                                drawText(glowLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = GLOW_ALPHA * a * glowScale), blurRadius = GLOW_EM * fontPx * glowScale))
                             }
                         }
                     },
@@ -638,6 +658,7 @@ private fun HeldLetter(
     ink: Color,
     unsung: () -> Float,
     halo: Boolean,
+    glowScale: Float,
 ) {
     val fontPx = with(LocalDensity.current) { style.fontSize.toPx() }
     val reached by remember(active, playhead, letter.startMs) {
@@ -662,12 +683,12 @@ private fun HeldLetter(
                 scaleY = scaleX
             }.drawBehind {
                 val a = glow.value
-                if (a <= 0f || haloLayout == null) return@drawBehind
-                drawText(haloLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = 0.55f * a), blurRadius = 0.18f * fontPx))
-                drawText(haloLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = 0.3f * a), blurRadius = 0.55f * fontPx))
+                if (a <= 0f || haloLayout == null || glowScale <= 0f) return@drawBehind
+                drawText(haloLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = 0.55f * a * glowScale), blurRadius = 0.18f * fontPx * glowScale))
+                drawText(haloLayout, color = Color.Transparent, shadow = Shadow(ink.copy(alpha = 0.3f * a * glowScale), blurRadius = 0.55f * fontPx * glowScale))
             },
     ) {
-        SweptText(letter.text, letter.startMs, letter.endMs, active, playhead, style, ink, unsung, glow = false)
+        SweptText(letter.text, letter.startMs, letter.endMs, active, playhead, style, ink, unsung, glow = false, glowScale = glowScale)
     }
 }
 
