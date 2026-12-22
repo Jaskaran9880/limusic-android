@@ -33,6 +33,7 @@ import com.simohypers.limusic.extension.ParsedRichSyncLine
 import com.simohypers.limusic.extension.WordTiming
 import com.simohypers.limusic.extension.parseRichSyncWords
 import com.simohypers.limusic.ui.component.lyrics.BreakNote
+import com.simohypers.limusic.ui.component.lyrics.LAST_WORD_FALLBACK_MS
 import com.simohypers.limusic.ui.component.lyrics.LyricLevels
 import com.simohypers.limusic.ui.component.lyrics.SLOT_LEAD_MS
 import com.simohypers.limusic.ui.component.lyrics.endOf
@@ -127,11 +128,13 @@ private fun LyricSlot(
     val lyrics = state.screenData.lyricsData?.lyrics
     val synced = state.lyricsSynced() && !hidden
     val richSynced = synced && lyrics?.syncType == "RICH_SYNCED"
+    val dataStoreManager = koinInject<DataStoreManager>()
+    val lineSync by dataStoreManager.enhancedLyricsLineSync.collectAsStateWithLifecycle(true)
     val playing = state.controllerState.isPlaying
     val playhead =
         rememberSweepPlayhead(
             rawMs = { state.timelineState.current - state.lyricsOffsetMs },
-            running = richSynced && playing,
+            running = playing && (richSynced || lineSync),
         )
     val lines = if (synced) lyrics?.lines.orEmpty() else emptyList()
     val timing = remember(lines) { SlotTiming(lines) }
@@ -158,7 +161,19 @@ private fun LyricSlot(
         val sung = (shown as? Slot.Sung)?.line
         val roman = remember(sung, reading) { sung?.let { reading(it.displayText()) } }
         val lineText = roman ?: sung?.displayText().orEmpty()
-        val parsed = remember(sung, richSynced, roman) { if (richSynced) sung?.parsed(roman) else null }
+        val parsed =
+            remember(sung, richSynced, roman, lineSync, index) {
+                if (richSynced) {
+                    sung?.parsed(roman)
+                } else if (lineSync) {
+                    // Enhanced Lyrics: a line-synced line's words get their timing estimated
+                    // across the line's own span, so they animate too. The next line's start
+                    // stands in for the end when the source gave none.
+                    sung?.estimatedSync(lines.getOrNull(index + 1)?.startTimeMs?.toLongOrNull())
+                } else {
+                    null
+                }
+            }
         val lineDirection = rememberLyricLayoutDirection(lineText)
         // The empty text is what holds the slot's height, whatever is in it.
         Box(Modifier.fillMaxWidth().then(handoffBlur()), contentAlignment = Alignment.CenterStart) {
@@ -265,4 +280,30 @@ internal fun ParsedRichSyncLine.spreadOver(reading: String): ParsedRichSyncLine 
         }
     return ParsedRichSyncLine(timed, lineStartTimeMs, to)
 }
+
+/** Singing pace for a line that carries only line timing: about 150 ms per character. */
+private const val ESTIMATED_MS_PER_CHAR = 150L
+
+/**
+ * A line-synced line's words, timed by spreading an estimated sung span across them so line-only
+ * lyrics animate too. The source's line end is the next line's start, so spreading over all of it
+ * left the sweep seconds behind the vocal; the span is capped at singing pace instead.
+ * [nextStartMs] stands in for the end when the source gave none. Null for a line with nothing to
+ * sing or no start.
+ */
+internal fun Line.estimatedSync(nextStartMs: Long?): ParsedRichSyncLine? {
+    val text = displayText()
+    val from = startTimeMs.toLongOrNull() ?: return null
+    if (text.isBlank()) return null
+    val to =
+        endTimeMs.toLongOrNull()?.takeIf { it > from }
+            ?: nextStartMs?.takeIf { it > from }
+            ?: (from + LAST_WORD_FALLBACK_MS)
+    val span = to - from
+    val chars = text.count { !it.isWhitespace() }
+    // At least half the line's span so a short held note isn't over in a blink, at most the span.
+    val sung = minOf(span, maxOf(chars * ESTIMATED_MS_PER_CHAR, span / 2))
+    return ParsedRichSyncLine(listOf(WordTiming("", from)), from, from + sung).spreadOver(text)
+}
+
 
