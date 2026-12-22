@@ -51,6 +51,8 @@ import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.common.MERGING_DATA_TYPE
 import com.simohypers.limusic.media3.audio.EqualizerAudioProcessor
 import com.simohypers.limusic.media3.audio.LoudnessAudioProcessor
+import com.simohypers.limusic.media3.audio.ReverbAudioProcessor
+import com.simohypers.limusic.media3.audio.ReverbRoom
 import com.simohypers.limusic.media3.audio.loudnessGain
 import com.simohypers.limusic.media3.audio.EqualizerCurve
 import com.simohypers.limusic.media3.audio.SleepFadeAudioProcessor
@@ -224,6 +226,12 @@ internal class CrossfadeExoPlayerAdapter(
         coroutineScope.launch {
             dataStoreManager.normalizeVolume.collect { normalizeEnabled = it == DataStoreManager.TRUE }
         }
+        coroutineScope.launch {
+            dataStoreManager.reverbRoom.collect { internalReverbRoom = ReverbRoom.of(it) }
+        }
+        coroutineScope.launch {
+            dataStoreManager.reverbAmount.collect { internalReverbAmount = it }
+        }
     }
 
     // ========== State Management ==========
@@ -264,6 +272,17 @@ internal class CrossfadeExoPlayerAdapter(
      */
     @Volatile
     private var internalEqualizerCurve: EqualizerCurve = EqualizerCurve.FLAT
+
+    /**
+     * The reverb in force. Read the same way as [internalEqualizerCurve]: every player's
+     * [ReverbAudioProcessor] samples it on every buffer, so one write covers both players of a
+     * crossfade.
+     */
+    @Volatile
+    private var internalReverbRoom: ReverbRoom = ReverbRoom.LARGE_ROOM
+
+    @Volatile
+    private var internalReverbAmount: Float = 0f
 
     @Volatile
     private var internalRepeatMode = PlayerConstants.REPEAT_MODE_OFF
@@ -717,6 +736,7 @@ internal class CrossfadeExoPlayerAdapter(
         val playingId = AtomicReference<String?>()
         val nextId = AtomicReference<String?>()
         val loudness = LoudnessAudioProcessor { if (normalizeEnabled) playingId.get()?.let(loudnessGains::get) ?: 1f else 1f }
+        val reverb = ReverbAudioProcessor({ internalReverbRoom }, { internalReverbAmount })
 
         val perPlayerRenderers =
             object : DefaultRenderersFactory(context) {
@@ -739,7 +759,7 @@ internal class CrossfadeExoPlayerAdapter(
                                         // preamp that makes room for the boost belongs with it. The
                                         // sleep fade stays last, because it is the master attenuation and
                                         // has to survive everything above.
-                                        arrayOf(equalizer, loudness, sleepFade),
+                                        arrayOf(equalizer, loudness, reverb, sleepFade),
                                         SilenceSkippingAudioProcessor(
                                             2_000_000,
                                             (20_000 / 2_000_000).toFloat(),
