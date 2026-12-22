@@ -43,10 +43,10 @@ import com.simohypers.limusic.lastfm.LASTFM_CONFIG_KEY
 import com.simohypers.limusic.lastfm.LastfmProfile
 import com.simohypers.limusic.lastfm.profile
 import com.simohypers.limusic.lastfm.ScrobbleConfig
-import com.simohypers.limusic.data.listenbrainz.LISTENBRAINZ_CONFIG_KEY
+import com.simohypers.limusic.listenbrainz.LISTENBRAINZ_PROBLEM_KEY
 import com.simohypers.limusic.listenbrainz.ListenbrainzAuth
-import com.simohypers.limusic.listenbrainz.ListenbrainzProfile
-import com.simohypers.limusic.listenbrainz.getListenbrainzProfile
+import com.simohypers.limusic.listenbrainz.ListenbrainzProblem
+import com.simohypers.limusic.listenbrainz.listenbrainzListenCount
 import com.simohypers.limusic.listenbrainz.validateListenbrainzToken
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
@@ -212,18 +212,6 @@ class SettingsViewModel(
             .map { ScrobbleConfig.parse(it) }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScrobbleConfig())
 
-    private val _listenbrainzUsername = MutableStateFlow("")
-    val listenbrainzUsername: StateFlow<String> = _listenbrainzUsername
-
-    private val _listenbrainzLoggedIn = MutableStateFlow(false)
-    val listenbrainzLoggedIn: StateFlow<Boolean> = _listenbrainzLoggedIn
-
-    val listenbrainzConfig: StateFlow<ScrobbleConfig> =
-        dataStoreManager
-            .getString(LISTENBRAINZ_CONFIG_KEY)
-            .map { ScrobbleConfig.parse(it) }
-            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), ScrobbleConfig())
-
     private val _keepYouTubePlaylistOffline = MutableStateFlow<Boolean>(false)
     val keepYouTubePlaylistOffline: StateFlow<Boolean> = _keepYouTubePlaylistOffline
 
@@ -303,7 +291,6 @@ class SettingsViewModel(
         getDiscordLoggedIn()
         getDiscordRichPresenceEnabled()
         getLastfmSession()
-        getListenbrainzSession()
         getKeepYouTubePlaylistOffline()
         getCombineLocalAndYouTubeLiked()
         getDownloadQuality()
@@ -512,49 +499,38 @@ class SettingsViewModel(
         viewModelScope.launch { dataStoreManager.putString(LASTFM_CONFIG_KEY, config.toJson()) }
     }
 
-    private fun getListenbrainzSession() {
-        viewModelScope.launch {
-            dataStoreManager.listenbrainzToken.collect { token ->
-                _listenbrainzLoggedIn.value = token.isNotEmpty()
-            }
-        }
-        viewModelScope.launch {
-            dataStoreManager.listenbrainzUsername.collect { username ->
-                _listenbrainzUsername.value = username
-            }
-        }
-    }
-
+    /** Checks [token] and stores it, then says how it went. */
     fun connectListenbrainz(
-        userToken: String,
+        token: String,
         onResult: (ListenbrainzAuth) -> Unit,
     ) {
         viewModelScope.launch {
-            val result = validateListenbrainzToken(userToken.trim())
-            if (result is ListenbrainzAuth.Valid) {
-                dataStoreManager.setListenbrainzSession(userToken = userToken.trim(), username = result.username)
-            }
-            onResult(result)
+            val auth = validateListenbrainzToken(token)
+            if (auth is ListenbrainzAuth.Valid) dataStoreManager.setListenbrainzSession(userToken = token, username = auth.username)
+            onResult(auth)
         }
     }
 
     fun logOutListenbrainz() {
-        viewModelScope.launch {
-            dataStoreManager.setListenbrainzSession(userToken = "", username = "")
-        }
+        viewModelScope.launch { dataStoreManager.setListenbrainzSession(userToken = "", username = "") }
     }
 
+    /** The ListenBrainz account, or empty when signed out. Its settings are Last.fm's, [lastfmConfig]. */
     val listenbrainzUser: StateFlow<String> =
         dataStoreManager.listenbrainzUsername.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
 
-    val listenbrainzProfile: StateFlow<ListenbrainzProfile?> =
+    /** How many listens the account has, fetched when someone looks at the page. */
+    val listenbrainzListens: StateFlow<Long?> =
         dataStoreManager.listenbrainzUsername
-            .map { name -> name.takeIf { it.isNotEmpty() }?.let { getListenbrainzProfile(it) } }
+            .map { name -> name.takeIf { it.isNotEmpty() }?.let { listenbrainzListenCount(it) } }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
-    fun setListenbrainzConfig(config: ScrobbleConfig) {
-        viewModelScope.launch { dataStoreManager.putString(LISTENBRAINZ_CONFIG_KEY, config.toJson()) }
-    }
+    /** Why ListenBrainz is refusing listens, or null when it isn't. */
+    val listenbrainzProblem: StateFlow<ListenbrainzProblem?> =
+        dataStoreManager
+            .getString(LISTENBRAINZ_PROBLEM_KEY)
+            .map { name -> ListenbrainzProblem.entries.find { it.name == name } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun logOutDiscord() {
         viewModelScope.launch {

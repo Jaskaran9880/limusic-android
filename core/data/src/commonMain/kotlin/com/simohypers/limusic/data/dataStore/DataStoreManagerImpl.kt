@@ -18,6 +18,7 @@ import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_ALL
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_ONE
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.listenbrainz.LISTENBRAINZ_PROBLEM_KEY
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -1246,6 +1247,8 @@ internal class DataStoreManagerImpl(
             settingsDataStore.edit { settings ->
                 settings[LISTENBRAINZ_TOKEN] = userToken
                 settings[LISTENBRAINZ_USERNAME] = if (userToken.isEmpty()) "" else username
+                // Whatever was wrong was about the old token.
+                settings.remove(stringPreferencesKey(LISTENBRAINZ_PROBLEM_KEY))
             }
         }
         Logger.i("Auth", if (userToken.isEmpty()) "ListenBrainz: session cleared" else "ListenBrainz: session saved")
@@ -1399,7 +1402,6 @@ internal class DataStoreManagerImpl(
 
         val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
         val LISTENBRAINZ_USERNAME = stringPreferencesKey("listenbrainz_username")
-
 
 
         // Auto Backup

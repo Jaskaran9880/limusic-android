@@ -136,10 +136,6 @@ import limusic.composeapp.generated.resources.lastfm_paused
 import com.simohypers.limusic.ui.navigation.destination.home.SettingsSectionDestination
 import com.simohypers.limusic.ui.icon.Discord
 import com.simohypers.limusic.ui.icon.Lastfm
-import com.simohypers.limusic.ui.icon.Listenbrainz
-import com.simohypers.limusic.ui.icon.ListenbrainzOrange
-import limusic.composeapp.generated.resources.listenbrainz_not_connected
-import limusic.composeapp.generated.resources.listenbrainz_paused
 import limusic.composeapp.generated.resources.listenbrainz_scrobbling_as
 import limusic.composeapp.generated.resources.lastfm_approve_in_browser
 import limusic.composeapp.generated.resources.lastfm_scrobbling_as
@@ -1528,27 +1524,20 @@ fun SettingScreen(
                             }
                         }
 
-                        val listenbrainzLoggedIn by viewModel.listenbrainzLoggedIn.collectAsStateWithLifecycle()
-                        val listenbrainzUsername by viewModel.listenbrainzUsername.collectAsStateWithLifecycle()
-                        val listenbrainzConfig by viewModel.listenbrainzConfig.collectAsStateWithLifecycle()
+                        val listenbrainzUser by viewModel.listenbrainzUser.collectAsStateWithLifecycle()
+                        val listenbrainzProblem by viewModel.listenbrainzProblem.collectAsStateWithLifecycle()
+                        val scrobbleConfig by viewModel.lastfmConfig.collectAsStateWithLifecycle()
                         SettingGroup(title = null) {
                             SettingItem(
                                 title = "ListenBrainz",
                                 subtitle =
                                     when {
-                                        listenbrainzLoggedIn && !listenbrainzConfig.enabled -> stringResource(Res.string.listenbrainz_paused)
-                                        listenbrainzLoggedIn -> stringResource(Res.string.listenbrainz_scrobbling_as, listenbrainzUsername)
-                                        else -> stringResource(Res.string.listenbrainz_not_connected)
+                                        listenbrainzUser.isEmpty() -> stringResource(Res.string.lastfm_not_connected)
+                                        !scrobbleConfig.enabled -> stringResource(Res.string.lastfm_paused)
+                                        else -> listenbrainzProblem?.let { stringResource(it.text) } ?: stringResource(Res.string.listenbrainz_scrobbling_as, listenbrainzUser)
                                     },
                                 smallSubtitle = true,
-                                leading = {
-                                    Box(
-                                        Modifier.size(40.dp).clip(CircleShape).background(ListenbrainzOrange),
-                                        contentAlignment = Alignment.Center,
-                                    ) {
-                                        Icon(LimusicIcons.Listenbrainz, contentDescription = null, tint = Color.White, modifier = Modifier.size(22.dp))
-                                    }
-                                },
+                                leading = { ServiceBadge(ScrobbleService.LISTENBRAINZ) },
                                 navigates = true,
                                 onClick = { navController.navigate(ListenbrainzSettingsDestination) },
                             )

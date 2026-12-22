@@ -712,7 +712,7 @@
     <string name="settings_playback_hint">Calidad, ecualizador, crossfade</string>
     <string name="settings_lyrics_hint">Fuentes, estilo, romanización, desfase</string>
     <string name="settings_integrations">Integraciones</string>
-    <string name="settings_integrations_hint">Discord, Last.fm, ListenBrainz</string>
+    <string name="settings_integrations_hint">Discord, Last.fm</string>
     <string name="settings_data">Datos</string>
     <string name="settings_data_hint">Descargas, caché, historial, respaldo</string>
     <string name="settings_downloads">Descargas</string>

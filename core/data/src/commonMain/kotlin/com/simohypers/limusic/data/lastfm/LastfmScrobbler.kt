@@ -2,7 +2,9 @@ package com.simohypers.limusic.data.lastfm
 
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.logger.Logger
+import kotlinx.coroutines.coroutineScope
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import com.simohypers.limusic.lastfm.LASTFM_CONFIG_KEY
@@ -16,13 +18,18 @@ import com.simohypers.limusic.lastfm.resolve
 import com.simohypers.limusic.lastfm.scrobble
 import com.simohypers.limusic.lastfm.scrobbleAt
 import com.simohypers.limusic.lastfm.updateNowPlaying
+import com.simohypers.limusic.listenbrainz.LISTENBRAINZ_PROBLEM_KEY
+import com.simohypers.limusic.listenbrainz.ListenbrainzOutcome
+import com.simohypers.limusic.listenbrainz.ListenbrainzTrack
+import com.simohypers.limusic.listenbrainz.submitListen
 import kotlin.time.Clock
 import kotlin.time.ExperimentalTime
 
 private const val TAG = "LastfmScrobbler"
 
 /**
- * Desktop Limusic's scrobbler (src-tauri/src/lastfm.rs): a now-playing ping when a track starts and
+ * Desktop Limusic's scrobbler (src-tauri/src/lastfm.rs), for Last.fm and ListenBrainz both: one clock
+ * and one config, sent to whichever is connected. A now-playing ping goes out when a track starts and
  * one scrobble once it has played the configured share or minutes, whichever comes first. What gets
  * sent is [resolve]d from the stored config at send time, so a rule saved mid-track already applies
  * to that track's scrobble.
@@ -97,42 +104,55 @@ class LastfmScrobbler(
             // Latched before the network call, and even if it fails: never re-fire per tick.
             scrobbled = true
         }
-        send(cfg) { sk, r, t ->
-            scrobble(sk, r.toLastfm(t), startedAt).also { log("track.scrobble", it, r) }
-        }
+        send(cfg, counts = true)
     }
 
     private suspend fun nowPlaying() {
         val cfg = config()
-        if (!cfg.nowPlaying) return
-        send(cfg) { sk, r, t -> updateNowPlaying(sk, r.toLastfm(t)).also { log("track.updateNowPlaying", it, r) } }
+        if (cfg.nowPlaying) send(cfg, counts = false)
     }
 
-    /** Resolves the current track and hands it over, unless scrobbling is off, signed out, or skipped. */
+    /**
+     * Resolves the current track and hands it to each connected service, unless scrobbling is off or
+     * the track is skipped. [counts] is the play itself, otherwise it is the now-playing ping. Both at
+     * the same time, so a service that is down doesn't hold up the other.
+     */
     private suspend fun send(
         cfg: ScrobbleConfig,
-        call: suspend (sessionKey: String, r: Resolved, t: ScrobbleTrack) -> LastfmOutcome,
+        counts: Boolean,
     ) {
-        if (!isLastfmAvailable() || !cfg.enabled) return
-        val sessionKey = dataStoreManager.lastfmSessionKey.first().takeIf { it.isNotEmpty() } ?: return
-        val t = mutex.withLock { track } ?: return
+        if (!cfg.enabled) return
+        val sessionKey = if (isLastfmAvailable()) dataStoreManager.lastfmSessionKey.first() else ""
+        val token = dataStoreManager.listenbrainzToken.first()
+        if (sessionKey.isEmpty() && token.isEmpty()) return
+        // Read together: the next track can start while these calls are out.
+        val (t, at, sec) = mutex.withLock { Triple(track ?: return, startedAt, durationSec) }
         val r = resolve(t, cfg)
         if (r.skip != null) {
             Logger.d(TAG, "Not sent (${r.skip}): ${t.videoId}")
             return
         }
-        call(sessionKey, r, t)
+        coroutineScope {
+            if (sessionKey.isNotEmpty()) {
+                launch {
+                    val song = LastfmTrack(r.artist, r.title, r.album.ifEmpty { null }, durationSeconds = sec.toInt().takeIf { it > 0 })
+                    if (counts) {
+                        log("track.scrobble", scrobble(sessionKey, song, at), r)
+                    } else {
+                        log("track.updateNowPlaying", updateNowPlaying(sessionKey, song), r)
+                    }
+                }
+            }
+            if (token.isNotEmpty()) {
+                launch {
+                    val song = ListenbrainzTrack(r.artist, r.title, r.album, t.videoId, (sec * 1000).toLong())
+                    logListenbrainz(if (counts) "listen" else "playing now", submitListen(token, song, if (counts) at else null), r)
+                }
+            }
+        }
     }
 
     private suspend fun config(): ScrobbleConfig = ScrobbleConfig.parse(dataStoreManager.getString(LASTFM_CONFIG_KEY).first())
-
-    private fun Resolved.toLastfm(t: ScrobbleTrack) =
-        LastfmTrack(
-            artist = artist,
-            track = title,
-            album = album.ifEmpty { null },
-            durationSeconds = durationSec.toInt().takeIf { it > 0 },
-        )
 
     private suspend fun log(
         method: String,
@@ -149,6 +169,36 @@ class LastfmScrobbler(
                 // settings back to "connect" instead of failing silently forever.
                 if (outcome.needsReauth) dataStoreManager.setLastfmSession(sessionKey = "", username = "")
             }
+        }
+    }
+
+    /**
+     * A refusal is kept for the settings page to show instead of signing out: ListenBrainz takes the
+     * token of an account with an unverified email at connect and then refuses every listen from it,
+     * so a sign-out would only loop.
+     */
+    private suspend fun logListenbrainz(
+        what: String,
+        outcome: ListenbrainzOutcome,
+        r: Resolved,
+    ) {
+        val problem =
+            when (outcome) {
+                is ListenbrainzOutcome.Ok -> {
+                    Logger.d(TAG, "ListenBrainz $what: ${r.artist} - ${r.title}")
+                    ""
+                }
+                is ListenbrainzOutcome.Refused -> {
+                    Logger.w(TAG, "ListenBrainz $what refused: ${outcome.problem}")
+                    outcome.problem.name
+                }
+                is ListenbrainzOutcome.Failed -> {
+                    Logger.e(TAG, "ListenBrainz $what failed: ${outcome.message}")
+                    return
+                }
+            }
+        if (dataStoreManager.getString(LISTENBRAINZ_PROBLEM_KEY).first().orEmpty() != problem) {
+            dataStoreManager.putString(LISTENBRAINZ_PROBLEM_KEY, problem)
         }
     }
 }

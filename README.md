@@ -43,6 +43,7 @@ maxrave-dev and its contributors, cut down and rebuilt to work like the desktop 
 - **Themes**: Default, Catppuccin, Caffeine, AMOLED, Neon and Material You, light or dark, with your own accent, fonts and corner roundness
 - **Sound**: loudness normalization, crossfade (beta), a ten-band equalizer, playback speed and pitch, and a sleep timer
 - **Last.fm scrobbling**: approve once in the browser, then a live card shows what each play scrobbles as, with timing settings and rules that clean up titles
+- **ListenBrainz scrobbling**: paste your user token, and the same settings and rules send your listens there too, with or without Last.fm
 - **Discord Rich Presence**: sign in with Discord, then tap the live card preview to choose what it shows
 - **Listen Together**: the same rooms as Limusic desktop, so phones and computers listen in sync
 - **Play anywhere**: link the phone to Limusic on your computer, control either one from the other and move the music between them
@@ -103,7 +104,7 @@ sign-in stay. To get release candidates a few days early, turn on **Beta version
 
 ## Scrobbling & Discord
 
-Both live in Settings.
+All of it lives in Settings.
 
 - **Last.fm**: tap Connect Last.fm, approve Limusic in the browser tab that opens,
   and come back connected. Tracks scrobble at the halfway point (or four minutes,
@@ -111,6 +112,9 @@ Both live in Settings.
   profile and a Now scrobbling card comparing YouTube's metadata with what Last.fm
   gets, and the rules (the desktop's presets, or your own) fix titles before they
   are sent. The scrobble switch pauses it without disconnecting.
+- **ListenBrainz**: copy the user token from your
+  [ListenBrainz settings](https://listenbrainz.org/settings/) and paste it in. The
+  timing, the rules and the scrobble switch are the same ones Last.fm uses.
 - **Discord**: tap Sign in with Discord and approve in the browser. Limusic only
   gets to set what you are listening to. The card at the top of the page is a live
   preview: tap a part of it to change what it shows.

@@ -454,7 +454,7 @@ interface DataStoreManager {
         username: String,
     )
 
-    /** ListenBrainz user token. */
+    /** The ListenBrainz user token, or empty when signed out. */
     val listenbrainzToken: Flow<String>
 
     /** The logged-in ListenBrainz username. */
@@ -464,7 +464,6 @@ interface DataStoreManager {
         userToken: String,
         username: String,
     )
-
 
     // Auto Backup
     val autoBackupEnabled: Flow<String>
