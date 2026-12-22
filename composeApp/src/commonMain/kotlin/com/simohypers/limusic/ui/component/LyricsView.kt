@@ -59,6 +59,7 @@ import com.simohypers.limusic.ui.component.lyrics.rememberSweepPlayhead
 import com.simohypers.limusic.ui.screen.player.content.ClassicLyricsPage
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentActions
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
+import com.simohypers.limusic.ui.screen.player.content.immersive.estimatedSync
 import com.simohypers.limusic.ui.screen.player.content.stripRichSyncTimestamps
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.NowPlayingScreenData
@@ -232,6 +233,9 @@ fun LyricsView(
     // never be written into them. SUBTRACTED: Bluetooth buffers, so at player position P the ear is
     // hearing P - offset, and that earlier moment is the one the sheet must light up for.
     val globalLyricsOffsetMs by dataStoreManager.lyricsOffsetMs.collectAsStateWithLifecycle(0)
+    // Enhanced Lyrics: line-synced lines get their word timing estimated across the line's own
+    // span, so they animate too.
+    val lineSync by dataStoreManager.enhancedLyricsLineSync.collectAsStateWithLifecycle(true)
     // Plus this song's own nudge from the source picker.
     val songLyricsOffsetMs = lyricsData.offsetMs
 
@@ -304,7 +308,9 @@ fun LyricsView(
             if (now <= 0L) -1 else timedLineIndexes.activeIndexAt(now)
         }
     }
-    val playhead = rememberSweepPlayhead({ lyricsMs() }, running = playing && syncType == "RICH_SYNCED")
+    // Both word-timed and estimated line-synced sweeps read the playhead on the frame clock, so
+    // they move every frame rather than stepping with the 20 Hz timeline.
+    val playhead = rememberSweepPlayhead({ lyricsMs() }, running = playing && !plain)
     val levels = remember(ink) { LyricLevels(ink) }
 
     val syncedTranslatedWordsByLineIndex =
@@ -366,6 +372,8 @@ fun LyricsView(
                     isCurrent = index == currentLineIndex,
                     isPast = currentLineIndex >= 0 && index < currentLineIndex,
                     plain = plain,
+                    lineSync = lineSync,
+                    nextStartMs = displayLines.getOrNull(index + 1)?.startTimeMs?.toLongOrNull(),
                     playhead = playhead,
                     playing = playing,
                     textScale = textScale,
@@ -405,6 +413,11 @@ private fun LyricLine(
     isCurrent: Boolean,
     isPast: Boolean,
     plain: Boolean,
+    // Enhanced Lyrics: a line-synced line's words get their timing estimated across the line's
+    // own span ([nextStartMs] standing in for the end when the source gave none), so they
+    // animate too.
+    lineSync: Boolean,
+    nextStartMs: Long?,
     playhead: State<Long>,
     playing: Boolean,
     textScale: Float,
@@ -438,6 +451,8 @@ private fun LyricLine(
     val lead = if (rich) remember(words, line.startTimeMs, line.endTimeMs) { parseRichSyncWords(words, line.startTimeMs, line.endTimeMs) } else null
     val background =
         if (rich) remember(line.background, line.startTimeMs, line.endTimeMs) { line.background?.let { parseRichSyncWords(it, line.startTimeMs, line.endTimeMs) } } else null
+    val estimated =
+        if (!rich && !plain && lineSync) remember(line, nextStartMs) { line.estimatedSync(nextStartMs) } else null
     val text = remember(words, syncType) { if (syncType == "RICH_SYNCED") words.stripRichSyncTimestamps() else words }
     val lineDirection = rememberLyricLayoutDirection(text)
     Column(
@@ -445,7 +460,7 @@ private fun LyricLine(
             .fillMaxWidth()
             .graphicsLayer {
                 // A word-timed line carries its own strength in its words while it is sung.
-                alpha = if (isCurrent && (lead != null || background != null)) 1f else faded.value
+                alpha = if (isCurrent && (lead != null || background != null || estimated != null)) 1f else faded.value
                 scaleX = scale.value
                 scaleY = scale.value
                 transformOrigin = TransformOrigin(if (far) 1f else 0f, 0.5f)
@@ -455,10 +470,11 @@ private fun LyricLine(
     ) {
         when {
             text == BREAK_NOTE -> BreakNote(active = isCurrent, playing = playing, style = style, color = ink)
-            lead != null || background != null ->
+            lead != null || background != null || estimated != null ->
                 // Word order follows the original; subtitles share its edge but keep their own direction.
                 CompositionLocalProvider(LocalLayoutDirection provides lineDirection) {
-                    if (lead != null) SungWords(lead, isCurrent, playhead, style, ink, levels.dark, { wake.value }, far = far)
+                    val sung = lead ?: estimated
+                    if (sung != null) SungWords(sung, isCurrent, playhead, style, ink, levels.dark, { wake.value }, far = far)
                     if (background != null) {
                         // Dimmed as a group (graphicsLayer alpha), never by a translucent colour, which
                         // composites glyph by glyph and brightens wherever two glyphs overlap.
