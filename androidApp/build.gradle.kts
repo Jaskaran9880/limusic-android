@@ -100,6 +100,16 @@ android {
             // The id stays com.limusic.android in every build type: it is the installed app.
             signingConfig = signingConfigs.findByName("limusic") ?: signingConfigs.getByName("debug")
         }
+        // Release-speed, no R8: ART has nothing to interpret and simpleperf (fast-anything) can
+        // still name app methods. Signed like debug so it installs over it with the same id.
+        create("profile") {
+            initWith(getByName("release"))
+            isMinifyEnabled = false
+            isShrinkResources = false
+            isDebuggable = false
+            signingConfig = signingConfigs.findByName("limusic") ?: signingConfigs.getByName("debug")
+            matchingFallbacks += listOf("release")
+        }
     }
     compileOptions {
         isCoreLibraryDesugaringEnabled = true
