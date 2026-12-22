@@ -466,8 +466,7 @@
     <string name="shuffle_whole_queue">Shuffle the whole queue</string>
     <string name="shuffle_whole_queue_hint">Shuffle mixes the songs you added with Add to queue in with the playlist. Leave off and they play after it, in the order you added them. Play next always plays next.</string>
     <string name="continue_playing">Continue Playing</string>
-    <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>
+    <string name="playback_speed_pitch"><![CDATA[Speed, pitch & reverb]]></string>
     <string name="playback_speed">Playback speed</string>
     <string name="pitch">Pitch</string>
     <string name="error_occurred">Error occurred</string>
