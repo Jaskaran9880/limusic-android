@@ -402,6 +402,8 @@ internal fun rememberSweepPlayhead(
                         val advanced = position + step
                         max(position, advanced + (target - advanced) * (step / SWEEP_CATCH_UP_MS).coerceAtMost(1.0))
                     }
+                // Every frame: an earlier 30 Hz throttle cut the cost on a debug build but made the
+                // sweep step visibly on slow, long words (Punjabi especially).
                 playhead.longValue = position.roundToLong()
             }
         }
