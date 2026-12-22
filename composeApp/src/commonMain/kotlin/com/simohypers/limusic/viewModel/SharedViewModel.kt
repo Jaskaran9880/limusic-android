@@ -703,6 +703,18 @@ class SharedViewModel(
         viewModelScope.launch { dataStoreManager.setCoverLyricRomanized(on) }
     }
 
+    fun getLyricsAnimIntensity() = dataStoreManager.lyricsAnimIntensity
+
+    fun setLyricsAnimIntensity(intensity: Int) {
+        viewModelScope.launch { dataStoreManager.setLyricsAnimIntensity(intensity) }
+    }
+
+    fun getLyricsGlowIntensity() = dataStoreManager.lyricsGlowIntensity
+
+    fun setLyricsGlowIntensity(intensity: Int) {
+        viewModelScope.launch { dataStoreManager.setLyricsGlowIntensity(intensity) }
+    }
+
     fun getOpenPlayerOnPlay() = dataStoreManager.openPlayerOnPlay
 
     fun setOpenPlayerOnPlay(on: Boolean) {
