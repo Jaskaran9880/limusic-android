@@ -46,6 +46,7 @@ import org.koin.core.context.startKoin
 import org.koin.core.logger.Level
 import com.simohypers.limusic.crashlytics.configCrashlytics
 import com.simohypers.limusic.lastfm.configLastfm
+import com.simohypers.limusic.listenbrainz.configListenbrainz
 import java.io.File
 import java.lang.reflect.Field
 
@@ -78,6 +79,7 @@ class LimusicApplication :
         }
         configCrashlytics(this, BuildKonfig.sentryDsn)
         configLastfm(BuildKonfig.lastfmApiKey, BuildKonfig.lastfmSecret)
+        configListenbrainz(BuildConfig.VERSION_NAME)
         // Before Koin: the player and the launch download check read which songs are kept as files.
         DownloadFolder.load(this)
         startKoin {

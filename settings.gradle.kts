@@ -45,6 +45,7 @@ include(
     ":crashlytics-empty",
     ":cast-empty",
     ":lastfm",
+    ":listenbrainz",
     ":discord",
     ":listenTogether",
 )

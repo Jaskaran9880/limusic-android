@@ -43,6 +43,11 @@ import com.simohypers.limusic.lastfm.LASTFM_CONFIG_KEY
 import com.simohypers.limusic.lastfm.LastfmProfile
 import com.simohypers.limusic.lastfm.profile
 import com.simohypers.limusic.lastfm.ScrobbleConfig
+import com.simohypers.limusic.listenbrainz.LISTENBRAINZ_PROBLEM_KEY
+import com.simohypers.limusic.listenbrainz.ListenbrainzAuth
+import com.simohypers.limusic.listenbrainz.ListenbrainzProblem
+import com.simohypers.limusic.listenbrainz.listenbrainzListenCount
+import com.simohypers.limusic.listenbrainz.validateListenbrainzToken
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
@@ -493,6 +498,39 @@ class SettingsViewModel(
     fun setLastfmConfig(config: ScrobbleConfig) {
         viewModelScope.launch { dataStoreManager.putString(LASTFM_CONFIG_KEY, config.toJson()) }
     }
+
+    /** Checks [token] and stores it, then says how it went. */
+    fun connectListenbrainz(
+        token: String,
+        onResult: (ListenbrainzAuth) -> Unit,
+    ) {
+        viewModelScope.launch {
+            val auth = validateListenbrainzToken(token)
+            if (auth is ListenbrainzAuth.Valid) dataStoreManager.setListenbrainzSession(userToken = token, username = auth.username)
+            onResult(auth)
+        }
+    }
+
+    fun logOutListenbrainz() {
+        viewModelScope.launch { dataStoreManager.setListenbrainzSession(userToken = "", username = "") }
+    }
+
+    /** The ListenBrainz account, or empty when signed out. Its settings are Last.fm's, [lastfmConfig]. */
+    val listenbrainzUser: StateFlow<String> =
+        dataStoreManager.listenbrainzUsername.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), "")
+
+    /** How many listens the account has, fetched when someone looks at the page. */
+    val listenbrainzListens: StateFlow<Long?> =
+        dataStoreManager.listenbrainzUsername
+            .map { name -> name.takeIf { it.isNotEmpty() }?.let { listenbrainzListenCount(it) } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
+
+    /** Why ListenBrainz is refusing listens, or null when it isn't. */
+    val listenbrainzProblem: StateFlow<ListenbrainzProblem?> =
+        dataStoreManager
+            .getString(LISTENBRAINZ_PROBLEM_KEY)
+            .map { name -> ListenbrainzProblem.entries.find { it.name == name } }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000), null)
 
     fun logOutDiscord() {
         viewModelScope.launch {

@@ -74,6 +74,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.text.style.TextOverflow
@@ -85,12 +86,15 @@ import com.simohypers.limusic.domain.utils.MusicVideoType
 import com.simohypers.limusic.ui.component.SettingGroup
 import com.simohypers.limusic.ui.component.SettingItem
 import com.simohypers.limusic.ui.icon.Lastfm
+import com.simohypers.limusic.ui.icon.Listenbrainz
+import com.simohypers.limusic.ui.icon.ListenbrainzOrange
 import com.simohypers.limusic.ui.icon.LimusicIcons
 import com.simohypers.limusic.ui.theme.typo
 import com.simohypers.limusic.viewModel.SettingsViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
 import kotlinx.datetime.TimeZone
 import kotlinx.datetime.toLocalDateTime
+import org.jetbrains.compose.resources.StringResource
 import org.jetbrains.compose.resources.painterResource
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
@@ -145,6 +149,13 @@ import limusic.composeapp.generated.resources.lastfm_timing_hint
 import limusic.composeapp.generated.resources.lastfm_timing_reset
 import limusic.composeapp.generated.resources.lastfm_what
 import limusic.composeapp.generated.resources.lastfm_when
+import limusic.composeapp.generated.resources.listenbrainz_gets
+import limusic.composeapp.generated.resources.listenbrainz_status_disconnected
+import limusic.composeapp.generated.resources.listenbrainz_now_playing_hint
+import limusic.composeapp.generated.resources.listenbrainz_timing_hint
+import limusic.composeapp.generated.resources.listenbrainz_timing_reset
+import limusic.composeapp.generated.resources.listenbrainz_strict_hint
+import limusic.composeapp.generated.resources.scrobble_shared_hint
 import limusic.composeapp.generated.resources.log_out_from_lastfm
 import kotlin.math.roundToInt
 import kotlin.time.ExperimentalTime
@@ -157,10 +168,44 @@ internal val LastfmRed = Color(0xFFD51007)
 private val SAMPLE = ScrobbleTrack("", "Nova Sky - Higher Ground (Official Video)", listOf("NovaSkyVEVO"), null, isVideo = true)
 
 /**
- * Desktop's Scrobbling tab on a phone: the account as Last.fm's own profile header shows it, then a
- * live card showing what the playing track is sent as and when it counts, then the settings. The
- * card resolves with the same [resolve] the scrobbler sends from, so it can't disagree with it.
+ * What the two scrobbling pages word, colour and draw differently. The rest of the page, the settings
+ * included, is one and the same: desktop has both accounts on one tab over one config.
  */
+internal enum class ScrobbleService(
+    val label: String,
+    val accent: Color,
+    val icon: ImageVector,
+    val gets: StringResource,
+    val disconnected: StringResource,
+    val nowPlayingHint: StringResource,
+    val timingHint: StringResource,
+    val timingReset: StringResource,
+    val strictHint: StringResource,
+) {
+    LASTFM(
+        label = "Last.fm",
+        accent = LastfmRed,
+        icon = LimusicIcons.Lastfm,
+        gets = Res.string.lastfm_gets,
+        disconnected = Res.string.lastfm_status_disconnected,
+        nowPlayingHint = Res.string.lastfm_now_playing_hint,
+        timingHint = Res.string.lastfm_timing_hint,
+        timingReset = Res.string.lastfm_timing_reset,
+        strictHint = Res.string.lastfm_strict_hint,
+    ),
+    LISTENBRAINZ(
+        label = "ListenBrainz",
+        accent = ListenbrainzOrange,
+        icon = LimusicIcons.Listenbrainz,
+        gets = Res.string.listenbrainz_gets,
+        disconnected = Res.string.listenbrainz_status_disconnected,
+        nowPlayingHint = Res.string.listenbrainz_now_playing_hint,
+        timingHint = Res.string.listenbrainz_timing_hint,
+        timingReset = Res.string.listenbrainz_timing_reset,
+        strictHint = Res.string.listenbrainz_strict_hint,
+    ),
+}
+
 @Composable
 fun LastfmSettingsScreen(
     innerPadding: PaddingValues,
@@ -170,12 +215,45 @@ fun LastfmSettingsScreen(
 ) {
     val user by viewModel.lastfmUser.collectAsStateWithLifecycle()
     val profile by viewModel.lastfmProfile.collectAsStateWithLifecycle()
-    val cfg by viewModel.lastfmConfig.collectAsStateWithLifecycle()
     val connecting by sharedViewModel.lastfmConnecting.collectAsStateWithLifecycle()
+    val uriHandler = LocalUriHandler.current
+    val disconnectLabel = stringResource(Res.string.log_out_from_lastfm)
+    ScrobblePage(ScrobbleService.LASTFM, innerPadding, navController, viewModel, sharedViewModel) {
+        if (user.isNotEmpty()) {
+            Account(
+                user = user,
+                profile = profile,
+                onOpen = { profile?.url?.let { uriHandler.openUri(it) } },
+                onDisconnect = { viewModel.confirmLogOut(confirmLabel = disconnectLabel) { viewModel.logOutLastfm() } },
+            )
+        } else {
+            Connect(connecting = connecting) {
+                if (connecting) sharedViewModel.cancelLastfmConnect() else sharedViewModel.connectLastfm { uriHandler.openUri(it) }
+            }
+        }
+    }
+}
+
+/**
+ * Desktop's Scrobbling tab on a phone: the [account], then a live card showing what the playing track
+ * is sent as and when it counts, then the settings. The card resolves with the same [resolve] the
+ * scrobbler sends from, so it can't disagree with it.
+ */
+@Composable
+internal fun ScrobblePage(
+    service: ScrobbleService,
+    innerPadding: PaddingValues,
+    navController: NavController,
+    viewModel: SettingsViewModel,
+    sharedViewModel: SharedViewModel,
+    account: @Composable () -> Unit,
+) {
+    val lastfmUser by viewModel.lastfmUser.collectAsStateWithLifecycle()
+    val listenbrainzUser by viewModel.listenbrainzUser.collectAsStateWithLifecycle()
+    val cfg by viewModel.lastfmConfig.collectAsStateWithLifecycle()
     val nowPlaying by sharedViewModel.nowPlayingState.collectAsStateWithLifecycle()
     val timeline by sharedViewModel.timeline.collectAsStateWithLifecycle()
-    val uriHandler = LocalUriHandler.current
-    val signedIn = user.isNotEmpty()
+    val signedIn = (if (service == ScrobbleService.LASTFM) lastfmUser else listenbrainzUser).isNotEmpty()
     fun set(c: ScrobbleConfig) = viewModel.setLastfmConfig(c)
 
     val song = nowPlaying?.songEntity
@@ -183,7 +261,6 @@ fun LastfmSettingsScreen(
         song?.let {
             ScrobbleTrack(it.videoId, it.title, it.artistName.orEmpty(), it.albumName, MusicVideoType.isVideoSong(it.videoType))
         } ?: SAMPLE
-    val disconnectLabel = stringResource(Res.string.log_out_from_lastfm)
     var presetSheet by remember { mutableStateOf(false) }
     var ruleSheet by remember { mutableStateOf<Int?>(null) }
 
@@ -193,22 +270,12 @@ fun LastfmSettingsScreen(
             .padding(top = innerPadding.calculateTopPadding())
             .verticalScroll(rememberScrollState()),
     ) {
-        SettingTopBar(title = "Last.fm", onBack = { navController.navigateUp() }, windowInsets = WindowInsets(0))
+        SettingTopBar(title = service.label, onBack = { navController.navigateUp() }, windowInsets = WindowInsets(0))
         Column(Modifier.padding(horizontal = 16.dp)) {
-            if (signedIn) {
-                Account(
-                    user = user,
-                    profile = profile,
-                    onOpen = { profile?.url?.let { uriHandler.openUri(it) } },
-                    onDisconnect = { viewModel.confirmLogOut(confirmLabel = disconnectLabel) { viewModel.logOutLastfm() } },
-                )
-            } else {
-                Connect(connecting = connecting) {
-                    if (connecting) sharedViewModel.cancelLastfmConnect() else sharedViewModel.connectLastfm { uriHandler.openUri(it) }
-                }
-            }
+            account()
 
             NowScrobbling(
+                service = service,
                 track = track,
                 thumbnail = song?.thumbnails,
                 live = song != null,
@@ -219,7 +286,15 @@ fun LastfmSettingsScreen(
             )
 
             if (signedIn) {
-                SettingGroup(title = null) {
+                SettingGroup(
+                    title = null,
+                    footer =
+                        if (lastfmUser.isNotEmpty() && listenbrainzUser.isNotEmpty()) {
+                            { Text(stringResource(Res.string.scrobble_shared_hint), style = typo().bodySmall) }
+                        } else {
+                            null
+                        },
+                ) {
                     SettingItem(
                         title = stringResource(Res.string.lastfm_scrobble),
                         subtitle = stringResource(Res.string.lastfm_scrobble_hint),
@@ -228,7 +303,7 @@ fun LastfmSettingsScreen(
                     )
                     SettingItem(
                         title = stringResource(Res.string.lastfm_now_playing),
-                        subtitle = stringResource(Res.string.lastfm_now_playing_hint),
+                        subtitle = stringResource(service.nowPlayingHint),
                         smallSubtitle = true,
                         switch = cfg.nowPlaying to { on: Boolean -> set(cfg.copy(nowPlaying = on)) },
                     )
@@ -240,10 +315,10 @@ fun LastfmSettingsScreen(
                 title = stringResource(Res.string.lastfm_when),
                 footer = {
                     Column {
-                        Text(stringResource(Res.string.lastfm_timing_hint), style = typo().bodySmall)
+                        Text(stringResource(service.timingHint), style = typo().bodySmall)
                         if (cfg.percent != default.percent || cfg.minutes != default.minutes) {
                             TextButton(onClick = { set(cfg.copy(percent = default.percent, minutes = default.minutes)) }) {
-                                Text(stringResource(Res.string.lastfm_timing_reset))
+                                Text(stringResource(service.timingReset))
                             }
                         }
                     }
@@ -279,13 +354,13 @@ fun LastfmSettingsScreen(
                 if (cfg.primaryArtist) {
                     SettingItem(
                         title = stringResource(Res.string.lastfm_strict),
-                        subtitle = stringResource(Res.string.lastfm_strict_hint),
+                        subtitle = stringResource(service.strictHint),
                         smallSubtitle = true,
                         switch = cfg.primaryStrict to { on: Boolean -> set(cfg.copy(primaryStrict = on)) },
                     )
                 }
             }
-            Rules(cfg = cfg, track = track, onAdd = { presetSheet = true }, onEdit = { ruleSheet = it }, onChange = ::set)
+            Rules(service = service, cfg = cfg, track = track, onAdd = { presetSheet = true }, onEdit = { ruleSheet = it }, onChange = ::set)
             Spacer(Modifier.height(innerPadding.calculateBottomPadding() + 24.dp))
         }
     }
@@ -305,6 +380,7 @@ fun LastfmSettingsScreen(
     }
     ruleSheet?.let { i ->
         RuleSheet(
+            service = service,
             rule = cfg.rules.getOrNull(i) ?: ScrobbleRule(),
             isNew = i == NEW_RULE,
             track = track,
@@ -350,6 +426,7 @@ private fun presetOf(rule: ScrobbleRule): ScrobblePreset? = SCROBBLE_PRESETS.fir
  */
 @Composable
 private fun Rules(
+    service: ScrobbleService,
     cfg: ScrobbleConfig,
     track: ScrobbleTrack,
     onAdd: () -> Unit,
@@ -380,7 +457,7 @@ private fun Rules(
                             { Text(stringResource(Res.string.lastfm_rule_error, error), style = typo().bodySmall, color = MaterialTheme.colorScheme.error) }
                         }
                         i in applied -> {
-                            { Pill(stringResource(Res.string.lastfm_rule_applied)) }
+                            { Pill(stringResource(Res.string.lastfm_rule_applied), service.accent) }
                         }
                         else -> null
                     },
@@ -398,12 +475,15 @@ private fun Rules(
 }
 
 @Composable
-private fun Pill(text: String) {
+private fun Pill(
+    text: String,
+    accent: Color,
+) {
     Text(
         text,
         style = typo().labelSmall,
-        color = LastfmRed,
-        modifier = Modifier.clip(CircleShape).background(LastfmRed.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
+        color = accent,
+        modifier = Modifier.clip(CircleShape).background(accent.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
     )
 }
 
@@ -458,6 +538,7 @@ private fun PresetSheet(
  */
 @Composable
 private fun RuleSheet(
+    service: ScrobbleService,
     rule: ScrobbleRule,
     isNew: Boolean,
     track: ScrobbleTrack,
@@ -501,7 +582,7 @@ private fun RuleSheet(
                 }
                 changed.forEach { f ->
                     Text(before.getValue(f), style = typo().bodySmall, color = colors.subtitle, textDecoration = TextDecoration.LineThrough)
-                    Text(after.getValue(f).ifEmpty { "…" }, style = typo().bodyMedium, color = LastfmRed)
+                    Text(after.getValue(f).ifEmpty { "…" }, style = typo().bodyMedium, color = service.accent)
                 }
             }
         }
@@ -518,9 +599,12 @@ private fun RuleSheet(
 }
 
 @Composable
-private fun LastfmBadge(size: Int = 40) {
-    Box(Modifier.size(size.dp).clip(CircleShape).background(LastfmRed), contentAlignment = Alignment.Center) {
-        Icon(LimusicIcons.Lastfm, contentDescription = null, tint = Color.White, modifier = Modifier.size((size * 0.55f).dp))
+internal fun ServiceBadge(
+    service: ScrobbleService,
+    size: Int = 40,
+) {
+    Box(Modifier.size(size.dp).clip(CircleShape).background(service.accent), contentAlignment = Alignment.Center) {
+        Icon(service.icon, contentDescription = null, tint = Color.White, modifier = Modifier.size((size * 0.55f).dp))
     }
 }
 
@@ -531,7 +615,7 @@ private fun Connect(
 ) {
     SettingGroup(title = null) {
         Column(Modifier.fillMaxWidth().padding(20.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-            LastfmBadge(56)
+            ServiceBadge(ScrobbleService.LASTFM, 56)
             Spacer(Modifier.height(12.dp))
             Text(
                 text = stringResource(if (connecting) Res.string.lastfm_approve_in_browser else Res.string.lastfm_connect_hint),
@@ -566,7 +650,7 @@ private fun Account(
                         modifier = Modifier.size(56.dp).clip(CircleShape).clickable(onClick = onOpen),
                     )
                 } else {
-                    LastfmBadge(56)
+                    ServiceBadge(ScrobbleService.LASTFM, 56)
                 }
                 Spacer(Modifier.width(14.dp))
                 Column(Modifier.weight(1f).clickable(onClick = onOpen)) {
@@ -610,7 +694,7 @@ private fun Stat(
 }
 
 /** 48213 as "48,213". */
-private fun grouped(n: Long): String =
+internal fun grouped(n: Long): String =
     n
         .toString()
         .reversed()
@@ -619,12 +703,13 @@ private fun grouped(n: Long): String =
         .reversed()
 
 /**
- * The playing track as YouTube has it, what Last.fm gets, why (tags), and when it counts: a bar with
- * a mark at the scrobble point that turns Last.fm red once the play has counted.
+ * The playing track as YouTube has it, what the service gets, why (tags), and when it counts: a bar with
+ * a mark at the scrobble point that turns the service's colour once the play has counted.
  */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun NowScrobbling(
+    service: ScrobbleService,
     track: ScrobbleTrack,
     thumbnail: String?,
     live: Boolean,
@@ -670,10 +755,10 @@ private fun NowScrobbling(
             }
             Spacer(Modifier.height(12.dp))
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Box(Modifier.width(3.dp).height(46.dp).clip(CircleShape).background(if (r.skip == null) LastfmRed else MaterialTheme.colorScheme.outlineVariant))
+                Box(Modifier.width(3.dp).height(46.dp).clip(CircleShape).background(if (r.skip == null) service.accent else MaterialTheme.colorScheme.outlineVariant))
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f)) {
-                    Caption(stringResource(Res.string.lastfm_gets))
+                    Caption(stringResource(service.gets))
                     Text(r.title, style = typo().titleSmall, color = MaterialTheme.colorScheme.onSurface, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     Text(
                         listOf(r.artist, r.album).filter { it.isNotBlank() }.joinToString(" · "),
@@ -683,16 +768,16 @@ private fun NowScrobbling(
                     )
                 }
             }
-            Tags(r)
+            Tags(r, service.accent)
             if (live && at != null) {
                 Spacer(Modifier.height(12.dp))
-                ScrobbleBar(positionMs, durationMs, at, done)
+                ScrobbleBar(positionMs, durationMs, at, done, service.accent)
             }
             Spacer(Modifier.height(8.dp))
             Text(
-                text = status(r, cfg, signedIn, live, at, done, durationMs),
+                text = status(service, r, cfg, signedIn, live, at, done, durationMs),
                 style = typo().bodySmall,
-                color = if (done && signedIn && cfg.enabled) LastfmRed else MaterialTheme.colorScheme.onSurfaceVariant,
+                color = if (done && signedIn && cfg.enabled) service.accent else MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
     }
@@ -709,7 +794,10 @@ private fun Caption(
 /** Why the track scrobbles the way it does: the fix, the split, each rule that changed something. */
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Tags(r: Resolved) {
+private fun Tags(
+    r: Resolved,
+    accent: Color,
+) {
     val tags =
         buildList {
             if (r.edit != null) add(stringResource(Res.string.lastfm_tag_edit))
@@ -719,12 +807,7 @@ private fun Tags(r: Resolved) {
     if (tags.isEmpty()) return
     FlowRow(Modifier.padding(start = 13.dp, top = 8.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         tags.forEach {
-            Text(
-                it,
-                style = typo().labelSmall,
-                color = LastfmRed,
-                modifier = Modifier.clip(CircleShape).background(LastfmRed.copy(alpha = 0.12f)).padding(horizontal = 8.dp, vertical = 2.dp),
-            )
+            Pill(it, accent)
         }
     }
 }
@@ -735,11 +818,12 @@ private fun ScrobbleBar(
     durationMs: Long,
     atSec: Double,
     done: Boolean,
+    accent: Color,
 ) {
     val fraction = if (durationMs > 0) (positionMs.toFloat() / durationMs).coerceIn(0f, 1f) else 0f
     val mark = if (durationMs > 0) (atSec * 1000 / durationMs).toFloat().coerceIn(0f, 1f) else 1f
     val track = MaterialTheme.colorScheme.surfaceContainerHighest
-    val fill = if (done) LastfmRed else MaterialTheme.colorScheme.onSurfaceVariant
+    val fill = if (done) accent else MaterialTheme.colorScheme.onSurfaceVariant
     BoxWithConstraints(Modifier.fillMaxWidth().height(12.dp)) {
         Box(Modifier.align(Alignment.CenterStart).fillMaxWidth().height(4.dp).clip(CircleShape).background(track))
         Box(Modifier.align(Alignment.CenterStart).fillMaxWidth(fraction).height(4.dp).clip(CircleShape).background(fill))
@@ -751,7 +835,7 @@ private fun ScrobbleBar(
                 .width(2.dp)
                 .height(12.dp)
                 .clip(CircleShape)
-                .background(LastfmRed),
+                .background(accent),
         )
     }
 }
@@ -759,6 +843,7 @@ private fun ScrobbleBar(
 /** One line saying whether this play counts and when. The first reason that applies wins. */
 @Composable
 private fun status(
+    service: ScrobbleService,
     r: Resolved,
     cfg: ScrobbleConfig,
     signedIn: Boolean,
@@ -768,7 +853,7 @@ private fun status(
     durationMs: Long,
 ): String =
     when {
-        !signedIn -> stringResource(Res.string.lastfm_status_disconnected)
+        !signedIn -> stringResource(service.disconnected)
         !cfg.enabled -> stringResource(Res.string.lastfm_status_paused)
         r.skip == "edit" -> stringResource(Res.string.lastfm_status_skip_edit)
         r.skip == "incomplete" -> stringResource(Res.string.lastfm_status_incomplete)

@@ -275,6 +275,7 @@ private suspend fun settingsSummary(): String? =
             "player cache $cache",
             "Discord ${s.richPresenceEnabled.onOff().first()}",
             "Last.fm ${if (s.lastfmSessionKey.first().isNotBlank()) "on" else "off"}",
+            "ListenBrainz ${if (s.listenbrainzToken.first().isNotBlank()) "on" else "off"}",
             "player style ${s.nowPlayingStyle.first().replace("SPOTIFY", "Classic")}",
             "open player on play ${if (s.openPlayerOnPlay.first()) "on" else "off"}",
             "pause at zero volume ${if (s.pauseAtZeroVolume.first()) "on" else "off"}",

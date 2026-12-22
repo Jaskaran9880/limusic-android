@@ -18,6 +18,7 @@ import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_ALL
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_MODE_OFF
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_ONE
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
+import com.simohypers.limusic.listenbrainz.LISTENBRAINZ_PROBLEM_KEY
 import com.simohypers.limusic.logger.Logger
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.IO
@@ -1228,6 +1229,31 @@ internal class DataStoreManagerImpl(
         Logger.i("Auth", if (sessionKey.isEmpty()) "Last.fm: session cleared" else "Last.fm: session saved")
     }
 
+    override val listenbrainzToken: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_TOKEN] ?: ""
+        }
+
+    override val listenbrainzUsername: Flow<String> =
+        settingsDataStore.data.map { preferences ->
+            preferences[LISTENBRAINZ_USERNAME] ?: ""
+        }
+
+    override suspend fun setListenbrainzSession(
+        userToken: String,
+        username: String,
+    ) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LISTENBRAINZ_TOKEN] = userToken
+                settings[LISTENBRAINZ_USERNAME] = if (userToken.isEmpty()) "" else username
+                // Whatever was wrong was about the old token.
+                settings.remove(stringPreferencesKey(LISTENBRAINZ_PROBLEM_KEY))
+            }
+        }
+        Logger.i("Auth", if (userToken.isEmpty()) "ListenBrainz: session cleared" else "ListenBrainz: session saved")
+    }
+
     // Auto Backup
     override val autoBackupEnabled: Flow<String> =
         settingsDataStore.data.map { preferences ->
@@ -1374,6 +1400,8 @@ internal class DataStoreManagerImpl(
         val LIMUSIC_LYRICS_TOKEN = stringPreferencesKey("limusic_lyrics_token")
         val LASTFM_USERNAME = stringPreferencesKey("lastfm_username")
 
+        val LISTENBRAINZ_TOKEN = stringPreferencesKey("listenbrainz_token")
+        val LISTENBRAINZ_USERNAME = stringPreferencesKey("listenbrainz_username")
 
 
         // Auto Backup

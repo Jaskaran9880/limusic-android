@@ -781,7 +781,10 @@ internal class MediaServiceHandlerImpl(
                         // Riding the existing 5s tick instead of adding one: the scrobble point is
                         // half the track or four minutes, so five seconds of granularity is plenty
                         // and the 100ms loop stays as cheap as it was.
-                        lastfmScrobbler.onProgress(player.currentPosition)
+                        // Launched: the scrobble itself is a network round trip, and this loop drives the
+                        // seek bar.
+                        val pos = player.currentPosition
+                        coroutineScope.launch { lastfmScrobbler.onProgress(pos) }
                     }
                     // Once a second, like desktop: Discord's seek check catches a stall that put
                     // playback behind the bar. Only a drift past 2s pushes anything.

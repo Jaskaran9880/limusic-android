@@ -130,11 +130,13 @@ import com.simohypers.limusic.ui.navigation.destination.home.WhatsNewDestination
 import com.simohypers.limusic.ui.navigation.destination.home.DiscordSettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LyricsSourcesDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LastfmSettingsDestination
+import com.simohypers.limusic.ui.navigation.destination.home.ListenbrainzSettingsDestination
 import limusic.composeapp.generated.resources.lastfm_not_connected
 import limusic.composeapp.generated.resources.lastfm_paused
 import com.simohypers.limusic.ui.navigation.destination.home.SettingsSectionDestination
 import com.simohypers.limusic.ui.icon.Discord
 import com.simohypers.limusic.ui.icon.Lastfm
+import limusic.composeapp.generated.resources.listenbrainz_scrobbling_as
 import limusic.composeapp.generated.resources.lastfm_approve_in_browser
 import limusic.composeapp.generated.resources.lastfm_scrobbling_as
 import limusic.composeapp.generated.resources.discord_not_signed_in
@@ -1520,6 +1522,25 @@ fun SettingScreen(
                                     onClick = { navController.navigate(LastfmSettingsDestination) },
                                 )
                             }
+                        }
+
+                        val listenbrainzUser by viewModel.listenbrainzUser.collectAsStateWithLifecycle()
+                        val listenbrainzProblem by viewModel.listenbrainzProblem.collectAsStateWithLifecycle()
+                        val scrobbleConfig by viewModel.lastfmConfig.collectAsStateWithLifecycle()
+                        SettingGroup(title = null) {
+                            SettingItem(
+                                title = "ListenBrainz",
+                                subtitle =
+                                    when {
+                                        listenbrainzUser.isEmpty() -> stringResource(Res.string.lastfm_not_connected)
+                                        !scrobbleConfig.enabled -> stringResource(Res.string.lastfm_paused)
+                                        else -> listenbrainzProblem?.let { stringResource(it.text) } ?: stringResource(Res.string.listenbrainz_scrobbling_as, listenbrainzUser)
+                                    },
+                                smallSubtitle = true,
+                                leading = { ServiceBadge(ScrobbleService.LISTENBRAINZ) },
+                                navigates = true,
+                                onClick = { navController.navigate(ListenbrainzSettingsDestination) },
+                            )
                         }
                     }
                     SettingsSection.DEVICES -> Unit

@@ -18,6 +18,7 @@ import com.simohypers.limusic.ui.navigation.destination.home.SettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.DiscordSettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LyricsSourcesDestination
 import com.simohypers.limusic.ui.navigation.destination.home.LastfmSettingsDestination
+import com.simohypers.limusic.ui.navigation.destination.home.ListenbrainzSettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.NavigationSettingsDestination
 import com.simohypers.limusic.ui.navigation.destination.home.SettingsSectionDestination
 import com.simohypers.limusic.ui.screen.home.ListenTogetherScreen
@@ -28,6 +29,7 @@ import com.simohypers.limusic.ui.screen.home.SettingScreen
 import com.simohypers.limusic.ui.screen.home.DiscordSettingsScreen
 import com.simohypers.limusic.ui.screen.home.LyricsSourcesScreen
 import com.simohypers.limusic.ui.screen.home.LastfmSettingsScreen
+import com.simohypers.limusic.ui.screen.home.ListenbrainzSettingsScreen
 import com.simohypers.limusic.ui.screen.home.NavigationSettingsScreen
 import com.simohypers.limusic.ui.screen.home.SettingsSection
 import com.simohypers.limusic.ui.screen.other.AppLogScreen
@@ -91,6 +93,12 @@ fun NavGraphBuilder.homeScreenGraph(
     }
     composable<LastfmSettingsDestination> {
         LastfmSettingsScreen(
+            navController = navController,
+            innerPadding = innerPadding,
+        )
+    }
+    composable<ListenbrainzSettingsDestination> {
+        ListenbrainzSettingsScreen(
             navController = navController,
             innerPadding = innerPadding,
         )
