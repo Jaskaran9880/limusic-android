@@ -252,6 +252,16 @@ interface DataStoreManager {
 
     fun setPitch(pitch: Int)
 
+    /** The reverb room of the Tempo, Pitch & Reverb dialog; one of desktop's room names. */
+    val reverbRoom: Flow<String>
+
+    fun setReverbRoom(room: String)
+
+    /** The reverb wet mix, 0 (dry) to 1 (all room). */
+    val reverbAmount: Flow<Float>
+
+    fun setReverbAmount(amount: Float)
+
     val dataSyncId: Flow<String>
 
     suspend fun setDataSyncId(dataSyncId: String)
