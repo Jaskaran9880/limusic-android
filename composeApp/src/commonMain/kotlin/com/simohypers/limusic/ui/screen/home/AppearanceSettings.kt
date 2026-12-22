@@ -152,6 +152,7 @@ import limusic.composeapp.generated.resources.custom_color
 import limusic.composeapp.generated.resources.done
 import limusic.composeapp.generated.resources.now_playing_style_immersive
 import limusic.composeapp.generated.resources.now_playing_style_spotify
+import limusic.composeapp.generated.resources.now_playing_style_theater
 import limusic.composeapp.generated.resources.requires_android_12
 import limusic.composeapp.generated.resources.reset
 import limusic.composeapp.generated.resources.theme
@@ -829,7 +830,7 @@ private fun FontOption(
 }
 
 /**
- * Now Playing style as three small drawings of the players, in the dark scheme they open in.
+ * Now Playing style as four small drawings of the players, in the dark scheme they open in.
  * Immersive keeps its "Android 12+" note: its treatments are blur, which older Android doesn't draw.
  */
 @Composable
@@ -847,6 +848,7 @@ fun PlayerStylePicker(
                 stringResource(Res.string.now_playing_style_immersive),
                 stringResource(Res.string.requires_android_12),
             ),
+            Triple(DataStoreManager.NOW_PLAYING_STYLE_THEATER, stringResource(Res.string.now_playing_style_theater), null),
         ).forEach { (id, label, note) ->
             val selected = style == id
             val ring = MaterialTheme.colorScheme.primary
@@ -870,6 +872,7 @@ fun PlayerStylePicker(
                         when (id) {
                             DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE -> ExpressiveSketch(scheme)
                             DataStoreManager.NOW_PLAYING_STYLE_IMMERSIVE -> ImmersiveSketch(scheme)
+                            DataStoreManager.NOW_PLAYING_STYLE_THEATER -> TheaterSketch(scheme)
                             else -> ClassicSketch(scheme)
                         }
                     }
@@ -1002,6 +1005,28 @@ private fun ImmersiveSketch(s: ColorScheme) {
             Icon(LimusicIcons.SkipPrevious, null, tint = Color.White, modifier = Modifier.size(11.dp))
             Icon(LimusicIcons.Pause, null, tint = Color.White, modifier = Modifier.size(15.dp))
             Icon(LimusicIcons.SkipNext, null, tint = Color.White, modifier = Modifier.size(11.dp))
+        }
+    }
+}
+
+/** Theater: the cover and lyric lines side by side on a stage, the transport along the bottom. */
+@Composable
+private fun TheaterSketch(s: ColorScheme) {
+    Column(Modifier.fillMaxSize().background(s.background).padding(8.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Row(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            Box(Modifier.weight(1f).fillMaxHeight().background(s.surfaceContainerHighest, RoundedCornerShape(6.dp)))
+            Column(Modifier.weight(1.2f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Bar(s.onSurface, 0.9f)
+                Bar(s.onSurfaceVariant, 0.7f, 2.dp)
+                Bar(s.onSurface, 0.8f)
+                Bar(s.onSurfaceVariant, 0.5f, 2.dp)
+            }
+        }
+        SketchSeekBar(s)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            SketchPill(s.surfaceContainerHigh, s.onSurface, LimusicIcons.SkipPrevious, Modifier.weight(1f))
+            SketchPill(s.primary, s.onPrimary, LimusicIcons.PlayArrow, Modifier.weight(1.4f))
+            SketchPill(s.surfaceContainerHigh, s.onSurface, LimusicIcons.SkipNext, Modifier.weight(1f))
         }
     }
 }
