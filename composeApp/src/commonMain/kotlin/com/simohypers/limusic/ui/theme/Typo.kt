@@ -85,6 +85,7 @@ val LocalForceDarkText = staticCompositionLocalOf { false }
 fun typo(
     colorScheme: ColorScheme = MaterialTheme.colorScheme,
     forceDark: Boolean = LocalForceDarkText.current,
+    scale: Float = LocalTvTextScale.current,
     // Outside AppTheme (previews) nothing provides the pair, so build one here.
     fonts: AppFonts = LocalAppFonts.current ?: AppFonts(rememberFontFamily(AppFont.OXANIUM.name), rememberFontFamily(AppFont.IBM_PLEX_SANS.name)),
 ): Typography {
@@ -93,8 +94,34 @@ fun typo(
     val titleColor = if (forceDark) Color.White else colorScheme.onBackground
     val bodyColor = if (forceDark) Color(0xFFA8A8A8) else colorScheme.onSurfaceVariant
 
-    return remember(fonts, titleColor, bodyColor) { buildTypography(fonts, titleColor, bodyColor) }
+    return remember(fonts, titleColor, bodyColor, scale) { buildTypography(fonts, titleColor, bodyColor).scaled(scale) }
 }
+
+/** Every style grows by [k], so one value scales the whole app for a TV. */
+private fun Typography.scaled(k: Float): Typography =
+    if (k == 1f) {
+        this
+    } else {
+        copy(
+            displayLarge = displayLarge.scaled(k),
+            displayMedium = displayMedium.scaled(k),
+            displaySmall = displaySmall.scaled(k),
+            headlineLarge = headlineLarge.scaled(k),
+            headlineMedium = headlineMedium.scaled(k),
+            headlineSmall = headlineSmall.scaled(k),
+            titleLarge = titleLarge.scaled(k),
+            titleMedium = titleMedium.scaled(k),
+            titleSmall = titleSmall.scaled(k),
+            bodyLarge = bodyLarge.scaled(k),
+            bodyMedium = bodyMedium.scaled(k),
+            bodySmall = bodySmall.scaled(k),
+            labelLarge = labelLarge.scaled(k),
+            labelMedium = labelMedium.scaled(k),
+            labelSmall = labelSmall.scaled(k),
+        )
+    }
+
+private fun TextStyle.scaled(k: Float): TextStyle = copy(fontSize = fontSize * k)
 
 private fun buildTypography(
     fonts: AppFonts,
