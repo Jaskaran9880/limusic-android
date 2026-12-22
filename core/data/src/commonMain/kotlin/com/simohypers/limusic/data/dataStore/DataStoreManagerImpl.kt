@@ -1001,6 +1001,32 @@ internal class DataStoreManagerImpl(
         }
     }
 
+    override val reverbRoom =
+        settingsDataStore.data.map { preferences ->
+            preferences[REVERB_ROOM] ?: "LARGE_ROOM"
+        }
+
+    override fun setReverbRoom(room: String) {
+        runBlocking {
+            settingsDataStore.edit { settings ->
+                settings[REVERB_ROOM] = room
+            }
+        }
+    }
+
+    override val reverbAmount =
+        settingsDataStore.data.map { preferences ->
+            preferences[REVERB_AMOUNT] ?: 0f
+        }
+
+    override fun setReverbAmount(amount: Float) {
+        runBlocking {
+            settingsDataStore.edit { settings ->
+                settings[REVERB_AMOUNT] = amount
+            }
+        }
+    }
+
     override val dataSyncId =
         settingsDataStore.data.map { preferences ->
             preferences[DATA_SYNC_ID] ?: ""
@@ -1482,6 +1508,8 @@ internal class DataStoreManagerImpl(
         val COMBINE_LOCAL_AND_YOUTUBE_LIKED = stringPreferencesKey("combine_local_and_youtube_liked")
         val PLAYBACK_SPEED = floatPreferencesKey("playback_speed")
         val PITCH = intPreferencesKey("pitch")
+        val REVERB_ROOM = stringPreferencesKey("reverb_room")
+        val REVERB_AMOUNT = floatPreferencesKey("reverb_amount")
         val DATA_SYNC_ID = stringPreferencesKey("data_sync_id")
         val VISITOR_DATA = stringPreferencesKey("visitor_data")
 
