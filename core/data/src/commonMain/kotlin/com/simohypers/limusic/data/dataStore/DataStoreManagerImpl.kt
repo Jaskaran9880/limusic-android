@@ -12,6 +12,8 @@ import com.simohypers.limusic.common.SUPPORTED_LANGUAGE
 import com.simohypers.limusic.domain.data.model.network.ProxyConfiguration
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.FALSE
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.LYRICS_ANIM_BOUNCE
+import com.simohypers.limusic.domain.manager.DataStoreManager.Values.LYRICS_STYLE_SMOOTH_SWEEP
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.PROXY_TYPE_HTTP
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.PROXY_TYPE_SOCKS
 import com.simohypers.limusic.domain.manager.DataStoreManager.Values.REPEAT_ALL
@@ -684,6 +686,85 @@ internal class DataStoreManagerImpl(
         withContext(Dispatchers.IO) {
             settingsDataStore.edit { settings ->
                 settings[COVER_LYRIC_ROMANIZED] = if (on) TRUE else FALSE
+            }
+        }
+    }
+
+    // Defaults to on: the feature ships on with no row to turn it off, and unset reads as on.
+    override val enhancedLyrics =
+        settingsDataStore.data.map { preferences ->
+            preferences[ENHANCED_LYRICS] != FALSE
+        }
+
+    override suspend fun setEnhancedLyrics(on: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[ENHANCED_LYRICS] = if (on) TRUE else FALSE
+            }
+        }
+    }
+
+    override val enhancedLyricsLineSync =
+        settingsDataStore.data.map { preferences ->
+            preferences[ENHANCED_LYRICS_LINE_SYNC] != FALSE
+        }
+
+    override suspend fun setEnhancedLyricsLineSync(on: Boolean) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[ENHANCED_LYRICS_LINE_SYNC] = if (on) TRUE else FALSE
+            }
+        }
+    }
+
+    override val lyricsWordAnimation =
+        settingsDataStore.data.map { preferences ->
+            preferences[LYRICS_WORD_ANIMATION] ?: LYRICS_ANIM_BOUNCE
+        }
+
+    override suspend fun setLyricsWordAnimation(animation: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LYRICS_WORD_ANIMATION] = animation
+            }
+        }
+    }
+
+    override val lyricsHighlightStyle =
+        settingsDataStore.data.map { preferences ->
+            preferences[LYRICS_HIGHLIGHT_STYLE] ?: LYRICS_STYLE_SMOOTH_SWEEP
+        }
+
+    override suspend fun setLyricsHighlightStyle(style: String) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LYRICS_HIGHLIGHT_STYLE] = style
+            }
+        }
+    }
+
+    override val lyricsAnimIntensity =
+        settingsDataStore.data.map { preferences ->
+            preferences[LYRICS_ANIM_INTENSITY] ?: 150
+        }
+
+    override suspend fun setLyricsAnimIntensity(intensity: Int) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LYRICS_ANIM_INTENSITY] = intensity
+            }
+        }
+    }
+
+    override val lyricsGlowIntensity =
+        settingsDataStore.data.map { preferences ->
+            preferences[LYRICS_GLOW_INTENSITY] ?: 100
+        }
+
+    override suspend fun setLyricsGlowIntensity(intensity: Int) {
+        withContext(Dispatchers.IO) {
+            settingsDataStore.edit { settings ->
+                settings[LYRICS_GLOW_INTENSITY] = intensity
             }
         }
     }
@@ -1384,6 +1465,12 @@ internal class DataStoreManagerImpl(
         val OPEN_PLAYER_ON_PLAY = stringPreferencesKey("open_player_on_play")
         val PAUSE_AT_ZERO_VOLUME = stringPreferencesKey("pause_at_zero_volume")
         val COVER_LYRIC_ROMANIZED = stringPreferencesKey("cover_lyric_romanized")
+        val ENHANCED_LYRICS = stringPreferencesKey("enhanced_lyrics")
+        val ENHANCED_LYRICS_LINE_SYNC = stringPreferencesKey("enhanced_lyrics_line_sync")
+        val LYRICS_WORD_ANIMATION = stringPreferencesKey("lyrics_word_animation")
+        val LYRICS_HIGHLIGHT_STYLE = stringPreferencesKey("lyrics_highlight_style")
+        val LYRICS_ANIM_INTENSITY = intPreferencesKey("lyrics_anim_intensity")
+        val LYRICS_GLOW_INTENSITY = intPreferencesKey("lyrics_glow_intensity")
         val USING_PROXY = stringPreferencesKey("using_proxy")
         val PROXY_TYPE = stringPreferencesKey("proxy_type")
         val PROXY_HOST = stringPreferencesKey("proxy_host")
