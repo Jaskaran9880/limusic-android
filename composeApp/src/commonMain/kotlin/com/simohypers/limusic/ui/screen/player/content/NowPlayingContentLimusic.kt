@@ -6,6 +6,7 @@ import androidx.compose.animation.expandVertically
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.shrinkVertically
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.saveable.rememberSaveable
 import com.simohypers.limusic.expect.ui.PlatformBackHandler
@@ -188,7 +189,7 @@ fun NowPlayingContentLimusic(
  */
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
-private fun ClassicTheme(
+internal fun ClassicTheme(
     state: NowPlayingContentState,
     content: @Composable () -> Unit,
 ) {
@@ -210,6 +211,8 @@ internal fun ClassicLyricsPage(
     actions: NowPlayingContentActions,
     onClose: () -> Unit,
 ) {
+    val sharedViewModel = koinInject<SharedViewModel>()
+    DisposableEffect(Unit) { onDispose { sharedViewModel.setLyricsOpen(false) } }
     ClassicLayout(state, actions, lyricsPageClose = onClose)
 }
 
@@ -225,6 +228,8 @@ private fun ClassicLayout(
 ) {
     val sharedViewModel = koinInject<SharedViewModel>()
     var view by rememberSaveable { mutableStateOf(if (lyricsPageClose != null) ClassicView.LYRICS else ClassicView.PLAYER) }
+    // On a wide screen the lyrics page becomes the full-screen Theater stage (App.kt).
+    LaunchedEffect(view) { sharedViewModel.setLyricsOpen(view == ClassicView.LYRICS) }
     // Back leaves Queue or Lyrics for the cover before it closes the player.
     PlatformBackHandler(enabled = view != ClassicView.PLAYER) { lyricsPageClose?.invoke() ?: run { view = ClassicView.PLAYER } }
     // The mini player's lyrics button opens the player on its lyrics.
