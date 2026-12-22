@@ -1,5 +1,7 @@
 package com.simohypers.limusic.domain.utils
 
+import com.simohypers.limusic.common.isLocalSong
+import com.simohypers.limusic.common.primaryArtist
 import com.simohypers.limusic.domain.data.entities.ListenTime
 import com.simohypers.limusic.domain.data.entities.SongPlays
 import kotlinx.datetime.DateTimeUnit
@@ -33,6 +35,8 @@ data class TopArtist(
     val thumbnail: String?,
     val plays: Long,
     val secs: Long,
+    /** Who the phone's own files are filed under, when one of theirs was heard. */
+    val localName: String? = null,
 )
 
 data class TopAlbum(
@@ -207,7 +211,7 @@ private fun credits(s: SongPlays): List<Pair<String?, String>> {
             names[i].trim().takeIf { it.isNotEmpty() }?.let { id to it }
         }
     if (linked.isNotEmpty()) return linked
-    return listOfNotNull(names.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { null to it })
+    return listOfNotNull(names.firstOrNull()?.trim()?.takeIf { it.isNotEmpty() }?.let { null to it.primaryArtist() })
 }
 
 /** One row per lowercased name, and per id, so a channel credited under two names is one artist. */
@@ -223,7 +227,13 @@ private fun tallyArtists(songs: List<SongPlays>): List<TopArtist> {
                     out.lastIndex
                 }
             val a = out[i]
-            out[i] = a.copy(plays = a.plays + s.plays, secs = a.secs + s.secs, id = a.id ?: id)
+            out[i] =
+                a.copy(
+                    plays = a.plays + s.plays,
+                    secs = a.secs + s.secs,
+                    id = a.id ?: id,
+                    localName = a.localName ?: name.takeIf { s.videoId.isLocalSong() },
+                )
             row[key] = i
             out[i].id?.let { row[it] = i }
         }

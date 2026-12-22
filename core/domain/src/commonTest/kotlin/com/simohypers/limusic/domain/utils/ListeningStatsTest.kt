@@ -60,6 +60,25 @@ class ListeningStatsTest {
     }
 
     @Test
+    fun aFilesArtistIsItsLeadNameAndSharesTheChannelsRow() {
+        val s =
+            shape(
+                listOf(
+                    song("LOCAL:/m/a.mp3", 1, 300, artists = listOf("Drake feat. Rihanna" to "")),
+                    song("LOCAL:/m/b.mp3", 1, 200, artists = listOf("Drake" to "")),
+                    song("LOCAL:/m/c.mp3", 1, 100, artists = listOf("x ft. Z" to "")),
+                    song("yt", 1, 50),
+                ),
+                since = 0,
+            )
+        val (drake, x) = s.topArtists
+        assertEquals(listOf("Drake", null, "Drake"), listOf(drake.name, drake.id, drake.localName))
+        assertEquals(500L, drake.secs)
+        assertEquals(listOf("UCx", "x"), listOf(x.id, x.localName), "a file and a YouTube song by X are one artist")
+        assertEquals(2, s.artists)
+    }
+
+    @Test
     fun aStreakLivesUntilAWholeDayIsMissed() {
         assertEquals(0 to 0, streaks(emptyList(), 100))
         assertEquals(2 to 3, streaks(listOf(1, 2, 3, 10, 11), 11))

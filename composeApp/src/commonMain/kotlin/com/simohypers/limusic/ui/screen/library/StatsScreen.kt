@@ -83,6 +83,7 @@ import com.simohypers.limusic.ui.icon.QueueMusic
 import com.simohypers.limusic.ui.icon.Sun
 import com.simohypers.limusic.ui.icon.Sunrise
 import com.simohypers.limusic.ui.icon.Sunset
+import com.simohypers.limusic.ui.navigation.destination.library.LibraryDynamicPlaylistDestination
 import com.simohypers.limusic.ui.navigation.destination.list.AlbumDestination
 import com.simohypers.limusic.ui.navigation.destination.list.ArtistDestination
 import com.simohypers.limusic.ui.screen.home.CoverCard
@@ -242,6 +243,9 @@ fun StatsScreen(
                                     itemsIndexed(s.topArtists, key = { i, a -> "$i:${a.name}" }) { _, a ->
                                         CoverCard(a.thumbnail, a.name, listened(a.secs), Modifier.width(136.dp), round = true, titleMinLines = 2) {
                                             a.id?.let { navController.navigate(ArtistDestination(it)) }
+                                                ?: a.localName?.let {
+                                                    navController.navigate(LibraryDynamicPlaylistDestination(LibraryDynamicPlaylistType.LocalArtist(it).toStringParams()))
+                                                }
                                         }
                                     }
                                 }
