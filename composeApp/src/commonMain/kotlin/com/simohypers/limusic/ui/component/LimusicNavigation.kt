@@ -25,11 +25,15 @@ import androidx.compose.material3.NavigationRail
 import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.navigation.NavController
@@ -37,6 +41,8 @@ import androidx.navigation.NavDestination
 import androidx.navigation.NavDestination.Companion.hasRoute
 import com.simohypers.limusic.extension.greyScale
 import com.simohypers.limusic.ui.navigation.destination.home.SettingsDestination
+import com.simohypers.limusic.ui.theme.isTv
+import com.simohypers.limusic.ui.theme.tvFocusRing
 import com.simohypers.limusic.ui.theme.typo
 import kotlin.reflect.KClass
 import limusic.composeapp.generated.resources.Res
@@ -77,6 +83,7 @@ fun LimusicNavigationBar(
     onReselect: (KClass<*>) -> Unit = {},
 ) {
     val (currentTab, onTabClick) = rememberTabClicks(navController, tabs, onReselect)
+    val tabFocus = rememberTabFocus(tabs, currentTab)
     Column(modifier) {
         HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
         NavigationBar(
@@ -93,6 +100,7 @@ fun LimusicNavigationBar(
             tabs.forEachIndexed { index, tab ->
                 val selected = index == currentTab
                 NavigationBarItem(
+                    modifier = Modifier.tvFocusRing().focusRequester(tabFocus[index]),
                     selected = selected,
                     onClick = { onTabClick(index) },
                     // Without its label the icon names the tab, for screen readers.
@@ -149,6 +157,20 @@ private fun rememberTabClicks(
 }
 
 /**
+ * A remote arrives with nothing focused, so its first OK press would do nothing: give every tab a
+ * [FocusRequester] and put focus on the lit one. Nothing off a TV.
+ */
+@Composable
+private fun rememberTabFocus(tabs: List<BottomNavScreen>, currentTab: Int): List<FocusRequester> {
+    val tv = isTv()
+    val focus = remember(tabs) { tabs.map { FocusRequester() } }
+    LaunchedEffect(tabs, currentTab, tv) {
+        if (tv && currentTab >= 0) runCatching { focus[currentTab].requestFocus() }
+    }
+    return focus
+}
+
+/**
  * The bottom tabs stood on their side, for wide windows (a phone in landscape): the same [tabs] in
  * the same order, lit and tapped the same way as [LimusicNavigationBar].
  */
@@ -159,6 +181,7 @@ fun LimusicNavigationRail(
     onReselect: (KClass<*>) -> Unit = {},
 ) {
     val (currentTab, onTabClick) = rememberTabClicks(navController, tabs, onReselect)
+    val tabFocus = rememberTabFocus(tabs, currentTab)
     NavigationRail {
         Spacer(Modifier.height(16.dp))
         Box(
@@ -179,6 +202,7 @@ fun LimusicNavigationRail(
         tabs.forEachIndexed { index, tab ->
             val selected = index == currentTab
             NavigationRailItem(
+                modifier = Modifier.tvFocusRing().focusRequester(tabFocus[index]),
                 selected = selected,
                 onClick = { onTabClick(index) },
                 icon = { Icon(tab.icon, contentDescription = null) },
