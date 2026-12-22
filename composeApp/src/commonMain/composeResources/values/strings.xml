@@ -453,6 +453,13 @@
     <string name="sticky_shuffle_hint">Leave off and shuffle applies only to what's playing: opening an album or playlist afterwards plays it in order.</string>
     <string name="shuffle_whole_queue">Shuffle the whole queue</string>
     <string name="shuffle_whole_queue_hint">Shuffle mixes the songs you added with Add to queue in with the playlist. Leave off and they play after it, in the order you added them. Play next always plays next.</string>
+    <string name="open_song_links">Opening song links</string>
+    <string name="open_song_links_info">What to do with a song link while something is playing</string>
+    <string name="shared_link_ask">Ask every time</string>
+    <string name="play_now">Play now</string>
+    <string name="remember_my_choice">Remember my choice</string>
+    <string name="could_not_load_song_info">Couldn't load song info</string>
+    <string name="opening_link">Opening link</string>
     <string name="continue_playing">Continue Playing</string>
     <string name="playback_speed_pitch"><![CDATA[Playback speed & pitch]]></string>
     <string name="playback_speed_pitch_disabled"><![CDATA[Playback speed & pitch (disabled when crossfade is enabled)]]></string>

@@ -59,6 +59,7 @@ import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
+import com.simohypers.limusic.ui.component.SharedLinkPrompt
 import com.simohypers.limusic.ui.component.UpdateBanner
 import com.simohypers.limusic.ui.screen.home.SharePrompt
 import com.simohypers.limusic.ui.icon.ArrowForwardIos
@@ -91,6 +92,7 @@ import com.simohypers.limusic.utils.isAppLinkAvailable
 import com.simohypers.limusic.utils.libraryTabOf
 import com.simohypers.limusic.viewModel.ListenTogetherViewModel
 import com.simohypers.limusic.viewModel.SharedViewModel
+import com.simohypers.limusic.viewModel.songLinkVideoId
 import com.simohypers.limusic.viewModel.base.BaseViewModel
 import dev.chrisbanes.haze.hazeSource
 import dev.chrisbanes.haze.rememberHazeState
@@ -215,7 +217,7 @@ fun App(
                 when (appPath) {
                     "watch" -> {
                         data.getQueryParameter("v")?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
 
@@ -341,12 +343,9 @@ fun App(
                     }
 
                     else -> {
-                        when {
-                            path == "watch" -> data.getQueryParameter("v")
-                            data.host == "youtu.be" -> path
-                            else -> null
-                        }?.let { videoId ->
-                            viewModel.loadSharedMediaItem(videoId)
+                        songLinkVideoId(data)?.let { videoId ->
+                            viewModel.setIntent(null)
+                            viewModel.onSharedSongLink(videoId)
                         }
                     }
                 }
@@ -576,6 +575,8 @@ fun App(
                         isShowNowPlaylistScreen = false
                     }
                 }
+
+                SharedLinkPrompt()
 
                 // Desktop's quiet update check: on open, then every six hours while the app stays up.
                 LaunchedEffect(Unit) {

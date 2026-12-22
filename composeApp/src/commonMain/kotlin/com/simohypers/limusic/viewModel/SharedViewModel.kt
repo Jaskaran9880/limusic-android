@@ -15,7 +15,6 @@ import androidx.lifecycle.viewModelScope
 import com.simohypers.limusic.common.AppIdentity
 import com.simohypers.limusic.common.Config.DOWNLOAD_CACHE
 import com.simohypers.limusic.common.Config.PLAYLIST_CLICK
-import com.simohypers.limusic.common.Config.SONG_CLICK
 import com.simohypers.limusic.common.LibraryChipType
 import com.simohypers.limusic.common.SELECTED_LANGUAGE
 import com.simohypers.limusic.common.STATUS_DONE
@@ -61,8 +60,6 @@ import com.simohypers.limusic.domain.repository.SongRepository
 import com.simohypers.limusic.domain.repository.StreamRepository
 import com.simohypers.limusic.domain.utils.Resource
 import com.simohypers.limusic.domain.utils.toLyrics
-import com.simohypers.limusic.domain.utils.toTrack
-import com.simohypers.limusic.logger.LogLevel
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.utils.VersionManager
 import com.simohypers.limusic.viewModel.base.BaseViewModel
@@ -103,14 +100,13 @@ import com.simohypers.limusic.lastfm.checkApproval
 import com.simohypers.limusic.lastfm.requestToken
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.added_to_queue
-import limusic.composeapp.generated.resources.error
+import limusic.composeapp.generated.resources.opening_link
 import limusic.composeapp.generated.resources.discord_login_failed
 import limusic.composeapp.generated.resources.lastfm_connect_timeout
 import limusic.composeapp.generated.resources.lastfm_login_failed
 import limusic.composeapp.generated.resources.lastfm_scrobbling_as
 import limusic.composeapp.generated.resources.login_success
 import limusic.composeapp.generated.resources.play_next
-import limusic.composeapp.generated.resources.shared
 import limusic.composeapp.generated.resources.youtube_write_failed
 import kotlin.reflect.KClass
 
@@ -1000,7 +996,7 @@ class SharedViewModel(
             runCatching { spotifyImport.resolve(link) }
                 .onSuccess { r ->
                     when (r) {
-                        is Resolved.Song -> loadSharedMediaItem(r.song.id)
+                        is Resolved.Song -> onSharedSongLink(r.song.id)
                         is Resolved.AlbumPage -> open(AlbumDestination(browseId = r.browseId))
                         is Resolved.ArtistPage -> open(ArtistDestination(channelId = r.channelId))
                         Resolved.Import -> open(SpotifyImportDestination(link))
@@ -1013,46 +1009,16 @@ class SharedViewModel(
         }
     }
 
-    fun loadSharedMediaItem(videoId: String) {
-        viewModelScope.launch {
-            val localSong = songRepository.getSongById(videoId).firstOrNull()
-            if (localSong != null) {
-                val track = localSong.toTrack()
-                mediaPlayerHandler.setQueueData(
-                    QueueData.Data(
-                        listTracks = arrayListOf(track),
-                        firstPlayedTrack = track,
-                        playlistId = "RDAMVM$videoId",
-                        playlistName = getString(Res.string.shared),
-                        playlistType = PlaylistType.RADIO,
-                        continuation = null,
-                    ),
-                )
-                loadMediaItemFromTrack(track, SONG_CLICK)
-            } else {
-                streamRepository.getFullMetadata(videoId).collectLatest { response ->
-                    val track = response.data
-                    when (response) {
-                        is Resource.Success if (track != null) -> {
-                            mediaPlayerHandler.setQueueData(
-                                QueueData.Data(
-                                    listTracks = arrayListOf(track),
-                                    firstPlayedTrack = track,
-                                    playlistId = "RDAMVM$videoId",
-                                    playlistName = getString(Res.string.shared),
-                                    playlistType = PlaylistType.RADIO,
-                                    continuation = null,
-                                ),
-                            )
-                            loadMediaItemFromTrack(track, SONG_CLICK)
-                        }
+    private val sharedLinks: SharedLinkHandler by inject()
 
-                        else -> {
-                            log("Load shared media item error: ${response.message}", LogLevel.WARN)
-                            makeToast("${getString(Res.string.error)}: ${response.message}")
-                        }
-                    }
-                }
+    /** Handles a song link opened in the app according to the saved choice. */
+    fun onSharedSongLink(videoId: String) {
+        viewModelScope.launch {
+            val action = sharedLinks.action()
+            if (action == DataStoreManager.SHARED_LINK_ACTION_ASK) {
+                sharedLinks.ask(videoId)
+            } else {
+                busy(Res.string.opening_link) { sharedLinks.handle(videoId, action) }
             }
         }
     }
@@ -1581,7 +1547,7 @@ data class NowPlayingScreenData(
 private fun String.isCanvasVideoUrl(): Boolean = contains(".mp4") || contains(".m3u8")
 
 private const val NEW_PLAYLIST_WHERE = "new_playlist_where"
-private const val ARTWORK_COLOR = "artwork_color"
+internal const val ARTWORK_COLOR = "artwork_color"
 private const val FLAT_PROGRESS_BAR = "flat_progress_bar"
 private const val COMPACT_NAV_BAR = "compact_nav_bar"
 private const val BOTTOM_BAR_TABS = "bottom_bar_tabs"
