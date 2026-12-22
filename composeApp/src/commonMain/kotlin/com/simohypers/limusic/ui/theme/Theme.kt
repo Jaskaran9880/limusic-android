@@ -238,25 +238,29 @@ fun AppTheme(
     val cornerScale = appearance.cornerScale
     SideEffect { Corners.scale = cornerScale }
     val fonts = AppFonts(rememberFontFamily(appearance.bodyFont), rememberFontFamily(appearance.headingFont))
+    // A TV reads from across the room, so its type scale grows. Provided here for everything below
+    // and passed to the typography built just under, which sits outside the provider.
+    val tvTextScale = if (isTv()) TV_TEXT_SCALE else 1f
     MaterialExpressiveTheme(
         colorScheme = colorScheme,
         shapes = LimusicShapes,
         content = {
             CompositionLocalProvider(
                 LocalTextStyle provides defaultTextStyle(),
-                LocalRippleConfiguration provides SoftRippleConfiguration,
+                LocalRippleConfiguration provides if (isTv()) TvRippleConfiguration else SoftRippleConfiguration,
                 LocalContentColor provides colorScheme.onSurfaceVariant,
                 LocalAppColors provides if (isDark) DarkAppColors else LightAppColors,
                 LocalIsDarkTheme provides isDark,
                 LocalForcedDarkColorScheme provides forcedDarkScheme,
                 LocalAppFonts provides fonts,
+                LocalTvTextScale provides tvTextScale,
                 LocalAppScheme provides (colorScheme to isDark),
                 LocalArtworkColors provides (artworkColor != null),
                 LocalFlatProgressBar provides flatProgressBar,
                 content = content,
             )
         },
-        typography = typo(colorScheme, fonts = fonts),
+        typography = typo(colorScheme, fonts = fonts, scale = tvTextScale),
     )
 }
 
@@ -293,6 +297,23 @@ private val SoftRippleConfiguration =
             RippleAlpha(
                 draggedAlpha = 0.06f,
                 focusedAlpha = 0.04f,
+                hoveredAlpha = 0.03f,
+                pressedAlpha = 0.04f,
+            ),
+    )
+
+/**
+ * A remote has no cursor, so the focused item's ripple is the only highlight a card gets: the
+ * phone's 4% focused alpha is invisible from across the room.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Suppress("DEPRECATION")
+private val TvRippleConfiguration =
+    RippleConfiguration(
+        rippleAlpha =
+            RippleAlpha(
+                draggedAlpha = 0.06f,
+                focusedAlpha = 0.22f,
                 hoveredAlpha = 0.03f,
                 pressedAlpha = 0.04f,
             ),
