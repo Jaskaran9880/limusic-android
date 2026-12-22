@@ -57,6 +57,7 @@ import com.simohypers.limusic.domain.manager.DataStoreManager.Values.TRUE
 import com.simohypers.limusic.logger.Logger
 import com.simohypers.limusic.expect.Orientation
 import com.simohypers.limusic.expect.currentOrientation
+import com.simohypers.limusic.expect.ui.PlatformBackHandler
 import com.simohypers.limusic.ui.component.LimusicNavigationRail
 import com.simohypers.limusic.ui.component.BusyPill
 import com.simohypers.limusic.ui.component.UpdateBanner
@@ -386,6 +387,11 @@ fun App(
     }
     val isTablet = windowSize.isWidthAtLeastBreakpoint(WIDTH_DP_MEDIUM_LOWER_BOUND)
     val isTabletLandscape = isTablet && currentOrientation() == Orientation.LANDSCAPE
+    // Lyrics opened on a wide screen held sideways fill the window with the Theater stage; X or
+    // Back clears the flag and the side panel comes back as it was.
+    val lyricsOpen by viewModel.lyricsOpen.collectAsStateWithLifecycle()
+    val theaterStage = isTablet && isTabletLandscape && !isInFullscreen && isShowNowPlaylistScreen && lyricsOpen
+    PlatformBackHandler(enabled = theaterStage) { viewModel.setLyricsOpen(false) }
 
     AppTheme(
         themeMode = themeMode,
@@ -437,7 +443,7 @@ fun App(
                     Row(
                         Modifier.fillMaxSize(),
                     ) {
-                        if (isTablet && !isInFullscreen) {
+                        if (isTablet && !isInFullscreen && !theaterStage) {
                             LimusicNavigationRail(navController = navController, tabs = activeBottomTabs) { klass ->
                                 viewModel.reloadDestination(klass)
                             }
@@ -512,44 +518,51 @@ fun App(
                                 Row(
                                     Modifier
                                         .fillMaxHeight()
-                                        // A camera cutout or nav bar on this side comes on top of
-                                        // the width below, not out of it.
-                                        .padding(end = innerPadding.calculateEndPadding(LocalLayoutDirection.current))
-                                        // Never narrower than a phone held upright, which every
-                                        // player style is laid out for: 35 % of a phone on its
-                                        // side is ~260dp and cut the rows of buttons off (#13).
-                                        .widthIn(min = PANEL_MIN_WIDTH + 8.dp)
-                                        .fillMaxWidth(0.35f),
+                                        .then(
+                                            if (theaterStage) {
+                                                Modifier.fillMaxSize()
+                                            } else {
+                                                Modifier
+                                                    // A camera cutout or nav bar on this side comes on top of
+                                                    // the width below, not out of it.
+                                                    .padding(end = innerPadding.calculateEndPadding(LocalLayoutDirection.current))
+                                                    // Never narrower than a phone held upright, which every
+                                                    // player style is laid out for: 35 % of a phone on its
+                                                    // side is ~260dp and cut the rows of buttons off (#13).
+                                                    .widthIn(min = PANEL_MIN_WIDTH + 8.dp)
+                                                    .fillMaxWidth(0.35f)
+                                            },
+                                        ),
                                 ) {
-                                    Spacer(Modifier.width(8.dp))
+                                    if (!theaterStage) {
+                                        Spacer(Modifier.width(8.dp))
+                                    }
                                     Box(
-                                        Modifier
-                                            .then(
-                                                // Matches the inset of the content panel so the two
-                                                // read as a pair of floating cards, not one panel
-                                                // with a seam down the middle.
-                                                if (isDesktopShell) {
-                                                    Modifier.padding(top = 8.dp, end = 8.dp, bottom = 8.dp)
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ).clip(
-                                                rounded(12.dp),
-                                            ).then(
-                                                if (isDesktopShell) {
-                                                    Modifier.background(desktopPanel)
-                                                } else {
-                                                    Modifier
-                                                },
-                                            ),
+                                        Modifier.then(
+                                            // Matches the inset of the content panel so the two
+                                            // read as a pair of floating cards, not one panel
+                                            // with a seam down the middle.
+                                            if (theaterStage) {
+                                                Modifier.fillMaxSize()
+                                            } else if (isDesktopShell) {
+                                                Modifier
+                                                    .padding(top = 8.dp, end = 8.dp, bottom = 8.dp)
+                                                    .clip(rounded(12.dp))
+                                                    .background(desktopPanel)
+                                            } else {
+                                                Modifier.clip(rounded(12.dp))
+                                            },
+                                        ),
                                     ) {
                                         NowPlayingScreenContent(
                                             navController = navController,
                                             sharedViewModel = viewModel,
                                             isExpanded = true,
                                             dismissIcon = LimusicIcons.ArrowForwardIos,
+                                            theaterStage = theaterStage,
                                         ) {
-                                            isShowNowPlaylistScreen = false
+                                            viewModel.setLyricsOpen(false)
+                                            if (!theaterStage) isShowNowPlaylistScreen = false
                                         }
                                     }
                                 }
