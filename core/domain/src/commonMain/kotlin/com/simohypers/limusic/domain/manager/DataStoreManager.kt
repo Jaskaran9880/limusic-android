@@ -369,7 +369,7 @@ interface DataStoreManager {
     /** Pre-presets custom colour, 8-digit ARGB hex (e.g. "FF8ECAE6"). Read like [themeColorSource]. */
     val customThemeColor: Flow<String>
 
-    /** One of [NOW_PLAYING_STYLE_SPOTIFY], [NOW_PLAYING_STYLE_M3_EXPRESSIVE], [NOW_PLAYING_STYLE_IMMERSIVE]. */
+    /** One of [NOW_PLAYING_STYLE_SPOTIFY], [NOW_PLAYING_STYLE_M3_EXPRESSIVE], [NOW_PLAYING_STYLE_IMMERSIVE], [NOW_PLAYING_STYLE_THEATER]. */
     val nowPlayingStyle: Flow<String>
 
     suspend fun setNowPlayingStyle(style: String)
@@ -419,6 +419,43 @@ interface DataStoreManager {
     val coverLyricRomanized: Flow<Boolean>
 
     suspend fun setCoverLyricRomanized(on: Boolean)
+
+    /**
+     * Settings > Lyrics > Enhanced Lyrics: words animate and glow as they are sung. Desktop's
+     * experimental toggle, off there; Android ships the feature on and shows no row for it, so this
+     * reads on unless a backup says otherwise.
+     */
+    val enhancedLyrics: Flow<Boolean>
+
+    suspend fun setEnhancedLyrics(on: Boolean)
+
+    /**
+     * Enhanced Lyrics: line-only lyrics get their word timing estimated across the line's own span,
+     * so they animate too. On by default, like [enhancedLyrics].
+     */
+    val enhancedLyricsLineSync: Flow<Boolean>
+
+    suspend fun setEnhancedLyricsLineSync(on: Boolean)
+
+    /** Enhanced Lyrics: the word animation, one of desktop's. Only [LYRICS_ANIM_BOUNCE] is drawn. */
+    val lyricsWordAnimation: Flow<String>
+
+    suspend fun setLyricsWordAnimation(animation: String)
+
+    /** Enhanced Lyrics: the highlight style, one of desktop's. Only [LYRICS_STYLE_SMOOTH_SWEEP] is drawn. */
+    val lyricsHighlightStyle: Flow<String>
+
+    suspend fun setLyricsHighlightStyle(style: String)
+
+    /** Enhanced Lyrics: how far words move while sung, percent (25 to 200). Scales the bounce. */
+    val lyricsAnimIntensity: Flow<Int>
+
+    suspend fun setLyricsAnimIntensity(intensity: Int)
+
+    /** Enhanced Lyrics: the glow on sung words, percent (0 to 100). Scales the glow. */
+    val lyricsGlowIntensity: Flow<Int>
+
+    suspend fun setLyricsGlowIntensity(intensity: Int)
 
     /** Settings > Appearance > Player: a tapped song, Play or Shuffle opens the full player. Off by default. */
     val openPlayerOnPlay: Flow<Boolean>
@@ -527,6 +564,20 @@ interface DataStoreManager {
         const val NOW_PLAYING_STYLE_SPOTIFY = "SPOTIFY"
         const val NOW_PLAYING_STYLE_M3_EXPRESSIVE = "M3_EXPRESSIVE"
         const val NOW_PLAYING_STYLE_IMMERSIVE = "APPLE_MUSIC"
+        const val NOW_PLAYING_STYLE_THEATER = "THEATER"
+
+        // Desktop's Enhanced Lyrics word animation and highlight style sets. Only Bounce and Smooth
+        // sweep are drawn; the rest are stored for parity and map onto that one behaviour.
+        const val LYRICS_ANIM_BOUNCE = "BOUNCE"
+        const val LYRICS_ANIM_FLOAT = "FLOAT"
+        const val LYRICS_ANIM_WAVE = "WAVE"
+        const val LYRICS_ANIM_POP = "POP"
+        const val LYRICS_ANIM_SLIDE = "SLIDE"
+        const val LYRICS_ANIM_NONE = "NONE"
+        const val LYRICS_STYLE_SMOOTH_SWEEP = "SMOOTH_SWEEP"
+        const val LYRICS_STYLE_ACCENT_TINT = "ACCENT_TINT"
+        const val LYRICS_STYLE_CRISP_KARAOKE = "CRISP_KARAOKE"
+        const val LYRICS_STYLE_WHOLE_WORD = "WHOLE_WORD"
 
         const val EQUALIZER_TYPE_BUILT_IN = "BUILT_IN"
         const val EQUALIZER_TYPE_SYSTEM = "SYSTEM"
