@@ -306,6 +306,14 @@ import limusic.composeapp.generated.resources.last_backup
 import limusic.composeapp.generated.resources.limit_player_cache
 import limusic.composeapp.generated.resources.listening_history
 import limusic.composeapp.generated.resources.lyrics
+import limusic.composeapp.generated.resources.lyrics_anim_bounce
+import limusic.composeapp.generated.resources.lyrics_anim_intensity
+import limusic.composeapp.generated.resources.lyrics_anim_intensity_hint
+import limusic.composeapp.generated.resources.lyrics_glow_intensity
+import limusic.composeapp.generated.resources.lyrics_glow_intensity_hint
+import limusic.composeapp.generated.resources.lyrics_highlight_smooth_sweep
+import limusic.composeapp.generated.resources.lyrics_highlight_style
+import limusic.composeapp.generated.resources.lyrics_highlight_style_hint
 import limusic.composeapp.generated.resources.lyrics_offset
 import limusic.composeapp.generated.resources.lyrics_offset_invalid
 import limusic.composeapp.generated.resources.lyrics_offset_message
@@ -314,6 +322,8 @@ import limusic.composeapp.generated.resources.lyrics_romanization
 import limusic.composeapp.generated.resources.lyrics_romanization_description
 import limusic.composeapp.generated.resources.lyrics_sources
 import limusic.composeapp.generated.resources.lyrics_sources_none
+import limusic.composeapp.generated.resources.lyrics_word_animation
+import limusic.composeapp.generated.resources.lyrics_word_animation_hint
 import limusic.composeapp.generated.resources.sign_in
 import limusic.composeapp.generated.resources.sign_in_hint
 import limusic.composeapp.generated.resources.developer_name
@@ -532,6 +542,8 @@ fun SettingScreen(
     val openPlayerOnPlay by sharedViewModel.getOpenPlayerOnPlay().collectAsStateWithLifecycle(false)
     val pauseAtZeroVolume by sharedViewModel.getPauseAtZeroVolume().collectAsStateWithLifecycle(true)
     val coverLyricRomanized by sharedViewModel.getCoverLyricRomanized().collectAsStateWithLifecycle(false)
+    val lyricsAnimIntensity by sharedViewModel.getLyricsAnimIntensity().collectAsStateWithLifecycle(150)
+    val lyricsGlowIntensity by sharedViewModel.getLyricsGlowIntensity().collectAsStateWithLifecycle(100)
     val flatProgressBar by sharedViewModel.flatProgressBar.collectAsStateWithLifecycle()
     val playerCache by viewModel.cacheSize.collectAsStateWithLifecycle()
     val downloadedCache by viewModel.downloadedCacheSize.collectAsStateWithLifecycle()
@@ -2607,6 +2619,30 @@ internal fun SettingAlertDialog(viewModel: SettingsViewModel) {
                 }
             },
         )
+    }
+}
+
+/**
+ * A percentage slider with a reset affordance, desktop's Enhanced Lyrics intensity rows: the
+ * value writes straight through, and the reset button snaps back to [defaultValue].
+ */
+@Composable
+private fun IntensitySlider(
+    value: Int,
+    range: ClosedFloatingPointRange<Float>,
+    defaultValue: Int,
+    onValue: (Int) -> Unit,
+) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+        Slider(
+            value = value.toFloat().coerceIn(range.start, range.endInclusive),
+            onValueChange = { onValue(it.roundToInt()) },
+            valueRange = range,
+            modifier = Modifier.weight(1f),
+        )
+        IconButton(onClick = { onValue(defaultValue) }) {
+            Icon(LimusicIcons.RestartAlt, contentDescription = stringResource(Res.string.reset))
+        }
     }
 }
 
