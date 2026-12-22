@@ -184,6 +184,7 @@
     <string name="go_to_album">Go to album</string>
     <string name="youtube_url">YouTube URL</string>
     <string name="now_playing">Now Playing</string>
+    <string name="playing_from">Playing from</string>
     <string name="waiting_for_network">Waiting for network</string>
     <string name="queue">Queue</string>
     <string name="recently">Recently</string>
@@ -330,11 +331,22 @@
     <string name="theme_mode_light">Light</string>
     <string name="now_playing_style_spotify">Classic</string>
     <string name="now_playing_style_immersive">Immersive</string>
+    <string name="now_playing_style_theater">Theater</string>
     <string name="requires_android_12" translatable="false">Android 12+</string>
     <string name="lyrics_offset">Lyrics timing offset</string>
     <string name="lyrics_offset_message">Shift every lyric line by this many milliseconds. Use a positive number when you hear the audio later than you see it, which is what Bluetooth headphones do, and a negative number to make the lyrics appear earlier.</string>
     <string name="lyrics_offset_value">%1$s ms</string>
     <string name="lyrics_offset_invalid">Enter a whole number of milliseconds</string>
+    <string name="lyrics_word_animation">Word animation</string>
+    <string name="lyrics_word_animation_hint">How each word moves when sung.</string>
+    <string name="lyrics_highlight_style">Highlight style</string>
+    <string name="lyrics_highlight_style_hint">How sung words fill and highlight across the line.</string>
+    <string name="lyrics_anim_intensity">Animation intensity</string>
+    <string name="lyrics_anim_intensity_hint">How far words move during their singing animation.</string>
+    <string name="lyrics_glow_intensity">Glow intensity</string>
+    <string name="lyrics_glow_intensity_hint">Soft glow strength on sung words.</string>
+    <string name="lyrics_anim_bounce">Rise</string>
+    <string name="lyrics_highlight_smooth_sweep">Smooth sweep</string>
     <string name="lyrics_romanization">Lyrics romanization</string>
     <string name="lyrics_romanization_description">Show lyrics in Latin script for the languages you pick</string>
     <string name="romanization_japanese" translatable="false">Japanese</string>
