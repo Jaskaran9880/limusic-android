@@ -25,6 +25,7 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.firstOrNull
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import limusic.composeapp.generated.resources.Res
 import limusic.composeapp.generated.resources.added_to_queue
 import limusic.composeapp.generated.resources.could_not_load_song_info
@@ -56,13 +57,28 @@ class SharedLinkHandler(
     /** A link awaiting the user's choice; shown as a dialog while set. */
     val pending: StateFlow<PendingSharedLink?> = _pending.asStateFlow()
 
-    /** The saved choice while something is playing, otherwise Play now. */
-    suspend fun action(): String =
-        if (mediaPlayerHandler.nowPlayingState.value.isNotEmpty()) {
+    /** The saved choice while something is playing or paused, otherwise Play now. */
+    suspend fun action(): String {
+        val nowPlaying = mediaPlayerHandler.nowPlayingState
+        // On a cold start the last queue is still being put back. Deciding before it is there would
+        // play over it, and it would be gone for good.
+        if (mediaPlayerHandler.queueData.value?.queueState == QueueData.StateSource.STATE_CREATED && hasSavedQueue()) {
+            withTimeoutOrNull(RESTORE_WAIT_MS) { nowPlaying.first { it.isNotEmpty() } }
+        }
+        return if (nowPlaying.value.isNotEmpty()) {
             dataStoreManager.sharedLinkAction.first()
         } else {
             DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW
         }
+    }
+
+    private suspend fun hasSavedQueue(): Boolean =
+        songRepository
+            .getSavedQueue()
+            .firstOrNull()
+            ?.firstOrNull()
+            ?.listTrack
+            ?.isNotEmpty() == true
 
     /** Looks up [videoId], applies [action] and reports the outcome. */
     suspend fun handle(
@@ -176,6 +192,7 @@ class SharedLinkHandler(
 
     private companion object {
         const val TAG = "SharedLinkHandler"
+        const val RESTORE_WAIT_MS = 3_000L
     }
 }
 

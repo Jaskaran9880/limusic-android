@@ -45,11 +45,13 @@ import org.koin.compose.koinInject
 
 /**
  * Asks what to do with the pending song link, for both Limusic and links opened over other apps.
- * [id] limits it to one link; [onGone] runs once that link is answered or replaced.
+ * [id] limits it to one link; [onPlayNow] runs as Play now is picked, [onGone] once that link is
+ * answered or replaced.
  */
 @Composable
 fun SharedLinkPrompt(
     id: Long? = null,
+    onPlayNow: () -> Unit = {},
     onGone: () -> Unit = {},
 ) {
     val sharedLinks = koinInject<SharedLinkHandler>()
@@ -61,7 +63,10 @@ fun SharedLinkPrompt(
     }
     SharedLinkActionDialog(
         pending = link,
-        onAction = sharedLinks::answer,
+        onAction = { action ->
+            sharedLinks.answer(action)
+            if (action == DataStoreManager.SHARED_LINK_ACTION_PLAY_NOW) onPlayNow()
+        },
         onRememberChange = sharedLinks::setRemember,
         onDismiss = { sharedLinks.cancel(link.id) },
     )

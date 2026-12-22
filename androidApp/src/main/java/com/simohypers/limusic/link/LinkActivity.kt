@@ -51,7 +51,7 @@ class LinkActivity : ComponentActivity() {
         enableEdgeToEdge()
         setContent {
             StoredAppTheme(step.theme) {
-                SharedLinkPrompt(id = step.id, onGone = ::finish)
+                SharedLinkPrompt(id = step.id, onPlayNow = ::openLimusic, onGone = ::finish)
             }
         }
     }
@@ -60,6 +60,14 @@ class LinkActivity : ComponentActivity() {
         super.onStop()
         // LinkViewModel.onCleared then cancels the dialog, or hands it to Limusic.
         if (!isChangingConfigurations) finish()
+    }
+
+    /**
+     * Play now opens Limusic, like a saved Play now. MainActivity starts the playback service: a song
+     * started from the background after a long pause gets no audio focus and is soon frozen.
+     */
+    private fun openLimusic() {
+        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
     }
 
     private fun openInApp() {
