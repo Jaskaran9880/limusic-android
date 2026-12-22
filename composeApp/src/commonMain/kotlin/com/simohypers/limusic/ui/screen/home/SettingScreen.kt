@@ -48,9 +48,11 @@ import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.RadioButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.TopAppBar
@@ -122,6 +124,7 @@ import com.simohypers.limusic.ui.icon.PeopleAlt
 import com.simohypers.limusic.ui.icon.PlayCircle
 import com.simohypers.limusic.ui.icon.Settings
 import com.simohypers.limusic.ui.icon.LimusicIcons
+import com.simohypers.limusic.ui.icon.RestartAlt
 import com.simohypers.limusic.ui.icon.Smartphone
 import com.simohypers.limusic.ui.icon.Sync
 import com.simohypers.limusic.ui.navigation.destination.home.AppLogDestination
@@ -163,6 +166,7 @@ import dev.chrisbanes.haze.rememberHazeState
 import java.time.Instant
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
+import kotlin.math.roundToInt
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.runBlocking
@@ -266,6 +270,7 @@ import limusic.composeapp.generated.resources.report_bug_description
 import limusic.composeapp.generated.resources.report_problem
 import limusic.composeapp.generated.resources.request_feature
 import limusic.composeapp.generated.resources.request_feature_description
+import limusic.composeapp.generated.resources.reset
 import limusic.composeapp.generated.resources.download_quality
 import limusic.composeapp.generated.resources.downloaded_cache
 import limusic.composeapp.generated.resources.enable_animated_artwork
@@ -1495,6 +1500,46 @@ fun SettingScreen(
                                                 },
                                             dismiss = runBlocking { getString(Res.string.cancel) },
                                         ),
+                                    )
+                                },
+                            )
+                            // Desktop's Enhanced Lyrics rows. Only Bounce and Smooth sweep are
+                            // drawn, so the two pickers show their one option as a plain label —
+                            // a chip row for a single choice is more code than it is worth —
+                            // and the two sliders scale that one behaviour.
+                            SettingItem(
+                                title = stringResource(Res.string.lyrics_word_animation),
+                                subtitle = stringResource(Res.string.lyrics_word_animation_hint),
+                                value = stringResource(Res.string.lyrics_anim_bounce),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.lyrics_highlight_style),
+                                subtitle = stringResource(Res.string.lyrics_highlight_style_hint),
+                                value = stringResource(Res.string.lyrics_highlight_smooth_sweep),
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.lyrics_anim_intensity),
+                                subtitle = stringResource(Res.string.lyrics_anim_intensity_hint),
+                                value = "$lyricsAnimIntensity%",
+                                otherView = {
+                                    IntensitySlider(
+                                        value = lyricsAnimIntensity,
+                                        range = 25f..200f,
+                                        defaultValue = 150,
+                                        onValue = sharedViewModel::setLyricsAnimIntensity,
+                                    )
+                                },
+                            )
+                            SettingItem(
+                                title = stringResource(Res.string.lyrics_glow_intensity),
+                                subtitle = stringResource(Res.string.lyrics_glow_intensity_hint),
+                                value = "$lyricsGlowIntensity%",
+                                otherView = {
+                                    IntensitySlider(
+                                        value = lyricsGlowIntensity,
+                                        range = 0f..100f,
+                                        defaultValue = 100,
+                                        onValue = sharedViewModel::setLyricsGlowIntensity,
                                     )
                                 },
                             )
