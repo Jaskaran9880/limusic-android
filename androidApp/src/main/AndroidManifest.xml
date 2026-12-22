@@ -86,6 +86,11 @@
         tools:replace="android:name"
         tools:targetApi="tiramisu">
 
+        <!-- Lets simpleperf / fast-anything profile non-debuggable builds. -->
+        <profileable
+            android:shell="true"
+            tools:targetApi="q" />
+
         <activity
             android:name=".MainActivity"
             android:configChanges="keyboardHidden|screenSize|screenLayout|smallestScreenSize"
