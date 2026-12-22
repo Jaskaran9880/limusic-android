@@ -65,6 +65,8 @@ import com.simohypers.limusic.common.Config.MAIN_PLAYER
 import com.simohypers.limusic.domain.manager.DataStoreManager
 import com.simohypers.limusic.domain.mediaservice.handler.MediaPlayerHandler
 import com.simohypers.limusic.logger.Logger
+import com.simohypers.limusic.expect.Orientation
+import com.simohypers.limusic.expect.currentOrientation
 import com.simohypers.limusic.expect.ui.rememberHasPicture
 import com.simohypers.limusic.expect.ui.rememberVideoAspectRatio
 import com.simohypers.limusic.extension.GradientAngle
@@ -96,6 +98,7 @@ import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentImmersiv
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentLimusic
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentM3Expressive
 import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentState
+import com.simohypers.limusic.ui.screen.player.content.NowPlayingContentTheater
 import com.simohypers.limusic.ui.screen.player.content.PlayerBackdropColor
 import com.simohypers.limusic.ui.theme.ForceDarkContent
 import com.simohypers.limusic.ui.screen.player.content.fullscreenCanvas
@@ -303,6 +306,8 @@ fun NowPlayingScreenContent(
     navController: NavController,
     isExpanded: Boolean,
     dismissIcon: ImageVector,
+    // The panel has been expanded into the full-screen Theater stage (lyrics opened sideways).
+    theaterStage: Boolean = false,
     onDismiss: () -> Unit = {},
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -330,6 +335,9 @@ fun NowPlayingScreenContent(
     val nowPlayingStyle by sharedViewModel
         .getNowPlayingStyle()
         .collectAsStateWithLifecycle(initialValue = DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY)
+    // A wide screen held sideways opens lyrics in the full-screen Theater stage (App.kt) instead
+    // of the portrait bottom sheet.
+    val wideLandscape = currentOrientation() == Orientation.LANDSCAPE && getScreenSizeInfo().wDP >= 600
 
     // Artwork Pager state — Spotify-style horizontal swipe between queue tracks.
     // The pager wraps the Canvas + Thumbnail layers. Controller layout below stays fixed.
@@ -508,7 +516,7 @@ fun NowPlayingScreenContent(
             nowPlayingStyle != DataStoreManager.NOW_PLAYING_STYLE_SPOTIFY &&
             nowPlayingStyle != DataStoreManager.NOW_PLAYING_STYLE_IMMERSIVE
         ) {
-            showFullscreenLyrics = true
+            if (wideLandscape) sharedViewModel.setLyricsOpen(true) else showFullscreenLyrics = true
             sharedViewModel.consumeFullscreenLyricsRequest()
         }
     }
@@ -815,7 +823,7 @@ fun NowPlayingScreenContent(
             onShowInfo = { showInfoBottomSheet = true },
             onShowComments = { showComments = true },
             onShowAddToPlaylist = { showAddToPlaylistDirectly = true },
-            onShowFullscreenLyrics = { showFullscreenLyrics = true },
+            onShowFullscreenLyrics = { if (wideLandscape) sharedViewModel.setLyricsOpen(true) else showFullscreenLyrics = true },
             onShowVoteDialog = {},
             onLyricsOffsetChange = { sharedViewModel.setLyricsOffsetMs(it) },
             onEnterFullscreenVideo = {
@@ -956,20 +964,32 @@ fun NowPlayingScreenContent(
 
     // Classic (the stored value is still SPOTIFY) is the Limusic player; the other two are SimpMusic's.
     // Classic and M3 Expressive follow light/dark; Immersive's white-on-cover look stays dark.
-    when (nowPlayingStyle) {
-        DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
+    when {
+        theaterStage ->
+            NowPlayingContentTheater(
+                state = state,
+                actions = actions,
+            )
+
+        nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_M3_EXPRESSIVE ->
             NowPlayingContentM3Expressive(
                 state = state,
                 actions = actions,
             )
 
-        DataStoreManager.NOW_PLAYING_STYLE_IMMERSIVE ->
+        nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_IMMERSIVE ->
             ForceDarkContent {
                 NowPlayingContentImmersive(
                     state = state,
                     actions = actions,
                 )
             }
+
+        nowPlayingStyle == DataStoreManager.NOW_PLAYING_STYLE_THEATER ->
+            NowPlayingContentTheater(
+                state = state,
+                actions = actions,
+            )
 
         else ->
             NowPlayingContentLimusic(
