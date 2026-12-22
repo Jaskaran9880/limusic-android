@@ -44,6 +44,7 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
@@ -76,8 +77,10 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Slider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
@@ -102,6 +105,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.platform.LocalUriHandler
 import androidx.compose.ui.unit.LayoutDirection
 import com.simohypers.limusic.extension.parseTimestampToMilliseconds
+import com.simohypers.limusic.media3.audio.ReverbRoom
 import com.simohypers.limusic.viewModel.UIEvent
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
@@ -646,10 +650,18 @@ private fun NowPlayingBottomSheetContent(
     if (changePlaybackSpeedPitch) {
         val playbackSpeed by dataStoreManager.playbackSpeed.collectAsState(1f)
         val pitch by dataStoreManager.pitch.collectAsState(0)
+        val reverbRoom by dataStoreManager.reverbRoom.collectAsState("LARGE_ROOM")
+        val reverbAmount by dataStoreManager.reverbAmount.collectAsState(0f)
         PlaybackSpeedPitchBottomSheet(
             onDismiss = { changePlaybackSpeedPitch = false },
             playbackSpeed = playbackSpeed,
             pitch = pitch,
+            reverbRoom = reverbRoom,
+            reverbAmount = reverbAmount,
+            onReverb = { room, amount ->
+                dataStoreManager.setReverbRoom(room)
+                dataStoreManager.setReverbAmount(amount)
+            },
         ) { speed, p ->
             viewModel.onUIEvent(
                 NowPlayingBottomSheetUIEvent.ChangePlaybackSpeedPitch(
@@ -1341,6 +1353,9 @@ fun PlaybackSpeedPitchBottomSheet(
     onDismiss: () -> Unit,
     playbackSpeed: Float,
     pitch: Int,
+    reverbRoom: String,
+    reverbAmount: Float,
+    onReverb: (room: String, amount: Float) -> Unit,
     onSet: (playbackSpeed: Float, pitch: Int) -> Unit,
 ) {
     AppThemeContent {
@@ -1470,6 +1485,47 @@ fun PlaybackSpeedPitchBottomSheet(
                                 )
                             }
                         }
+                    }
+                    // Reverb: desktop's Tempo, Pitch & Reverb dialog's room and amount. The room is
+                    // the DSP's delay scale and feedback; the amount is the wet mix, 0 being dry.
+                    run {
+                        Spacer(modifier = Modifier.height(8.dp))
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Icon(
+                                LimusicIcons.Tune,
+                                contentDescription = "Reverb",
+                                modifier = Modifier.size(24.dp),
+                                tint = rememberSurfaceDarkColors().subtitle,
+                            )
+                            Spacer(modifier = Modifier.weight(1f))
+                            Text(
+                                text = "Reverb",
+                                style = typo().titleMedium,
+                                color = rememberSurfaceDarkColors().subtitle,
+                            )
+                        }
+                        FlowRow(modifier = Modifier.fillMaxWidth()) {
+                            ReverbRoom.entries.forEach { room ->
+                                FilterChip(
+                                    selected = reverbRoom == room.name,
+                                    onClick = { onReverb(room.name, reverbAmount) },
+                                    label = { Text(room.label) },
+                                )
+                            }
+                        }
+                        Slider(
+                            value = reverbAmount,
+                            onValueChange = { onReverb(reverbRoom, it) },
+                            valueRange = 0f..1f,
+                        )
+                        Text(
+                            text = if (reverbAmount <= 0f) "Off" else "${(reverbAmount * 100).toInt()}%",
+                            style = typo().titleMedium,
+                            color = rememberSurfaceDarkColors().subtitle,
+                        )
                     }
                     EndOfModalBottomSheet()
                 }
