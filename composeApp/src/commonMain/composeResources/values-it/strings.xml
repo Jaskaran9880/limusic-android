@@ -423,7 +423,6 @@
     <string name="shuffle_whole_queue_hint">Mescola unisce i brani aggiunti con Aggiungi alla coda alla playlist. Disattivata, suonano dopo di essa, nell'ordine in cui li hai aggiunti. Riproduci dopo suona sempre subito dopo.</string>
     <string name="continue_playing">Continua a riprodurre</string>
     <string name="playback_speed_pitch"><![CDATA[Velocità di riproduzione e intonazione]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocità di riproduzione e intonazione (disattivate quando il crossfade è attivo)]]></string>
     <string name="playback_speed">Velocità di riproduzione</string>
     <string name="pitch">Intonazione</string>
     <string name="error_occurred">Si è verificato un errore</string>

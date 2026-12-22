@@ -438,7 +438,6 @@
     <string name="shuffle_whole_queue_hint">"Aleatorio" mezcla las canciones agregadas con "Agregar a la cola" junto con la lista actual. Si la desactivas, se reproducirán al final en el orden en que las añadiste. "Agregar a continuación" siempre se reproduce justo después.</string>
     <string name="continue_playing">Continuar reproduciendo</string>
     <string name="playback_speed_pitch"><![CDATA[Tempo y tono de reproducción]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Tempo y tono de reproducción (desactivado cuando el crossfade esta activado)]]></string>
     <string name="playback_speed">Velocidad de reproducción</string>
     <string name="pitch">Tono</string>
     <string name="error_occurred">Ocurrió un error</string>

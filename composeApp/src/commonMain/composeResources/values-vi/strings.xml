@@ -436,7 +436,6 @@
     <string name="shuffle_whole_queue_hint">Trộn cả các bài bạn thêm bằng Thêm vào hàng đợi lẫn danh sách phát. Tắt đi thì chúng phát sau danh sách theo thứ tự đã thêm. Phát tiếp theo luôn ưu tiên phát ngay sau.</string>
     <string name="continue_playing">Tiếp tục phát</string>
     <string name="playback_speed_pitch"><![CDATA[Tốc độ &amp; cao độ phát]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Tốc độ &amp; cao độ phát (tắt khi đang bật chuyển tiếp mượt)]]></string>
     <string name="playback_speed">Tốc độ phát</string>
     <string name="pitch">Cao độ</string>
     <string name="error_occurred">Đã xảy ra lỗi</string>

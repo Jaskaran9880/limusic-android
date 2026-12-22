@@ -445,7 +445,6 @@
     <string name="shuffle_whole_queue_hint">Mélange les morceaux ajoutés avec Ajouter à la file d'attente avec le reste de la playlist. Désactivé, ils sont lus après, dans l'ordre d'ajout. Lire ensuite passe toujours en prochain.</string>
     <string name="continue_playing">Continuer la lecture</string>
     <string name="playback_speed_pitch"><![CDATA[Vitesse de lecture et hauteur tonale]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Vitesse de lecture et hauteur tonale (désactivées lorsque le fondu enchaîné est activé)]]></string>
     <string name="playback_speed">Vitesse de lecture</string>
     <string name="pitch">Hauteur tonale</string>
     <string name="error_occurred">Une erreur s'est produite</string>

@@ -438,7 +438,6 @@
     <string name="shuffle_whole_queue_hint">O aleatório mistura com a lista de reprodução as músicas que adicionaste com Adicionar à fila. Se desativares, tocam depois dela, pela ordem em que as adicionaste. Reproduzir a seguir toca sempre a seguir.</string>
     <string name="continue_playing">Continuar a reproduzir</string>
     <string name="playback_speed_pitch"><![CDATA[Velocidade e tom de reprodução]]></string>
-    <string name="playback_speed_pitch_disabled"><![CDATA[Velocidade e tom de reprodução (indisponível com o crossfade ativo)]]></string>
     <string name="playback_speed">Velocidade de reprodução</string>
     <string name="pitch">Tom</string>
     <string name="error_occurred">Ocorreu um erro</string>
