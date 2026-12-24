@@ -570,6 +570,13 @@ internal class CrossfadeExoPlayerAdapter(
     @Volatile
     private var crossfadeJob: Job? = null
 
+    /** A clicked track waiting to finish loading before it can fade in; the old player still plays. */
+    @Volatile
+    private var manualFadeJob: Job? = null
+
+    @Volatile
+    private var pendingFadePlayer: ExoPlayer? = null
+
     @Volatile
     private var isCrossfading = false
 
@@ -1423,6 +1430,89 @@ internal class CrossfadeExoPlayerAdapter(
                 triggerPrecachingInternal()
             }
         }
+    }
+
+    /** Manual tap-to-crossfade: only when the setting is on, audio is playing, and neither side is video/live. */
+    private fun canManualCrossfade(
+        current: GenericMediaItem,
+        incoming: GenericMediaItem,
+    ): Boolean {
+        if (!crossfadeEnabled || crossfadeSuppressed || isCastActive || crossfadeDurationMs <= 0) return false
+        val player = currentPlayer ?: return false
+        if (internalState != InternalState.PLAYING || !player.isPlaying) return false
+        if (current.mediaId == incoming.mediaId) return false
+        if (watchVideoEnabled && (current.isVideo() || incoming.isVideo())) return false
+        if (LiveStreamRegistry.isLive(current.mediaId) || LiveStreamRegistry.isLive(incoming.mediaId)) return false
+        if (HlsAudioFallbacks.isActive(current.mediaId) || HlsAudioFallbacks.isActive(incoming.mediaId)) return false
+        if (skipCrossfadeInAlbum) {
+            val ids = internalAlbumTrackIds
+            if (ids.isNotEmpty() && current.mediaId in ids && incoming.mediaId in ids) return false
+        }
+        return true
+    }
+
+    private fun startManualCrossfade(
+        index: Int,
+        startPositionMs: Long,
+        shouldPlay: Boolean,
+    ) {
+        val item = playlist.getOrNull(index) ?: return
+        manualFadeJob =
+            coroutineScope.launch {
+                var prepared: ExoPlayer? = null
+                try {
+                    Logger.i(PLAYBACK, "preparing crossfade into ${item.mediaId}")
+                    val mediaItem = item.toMedia3MediaItem()
+                    val player = createExoPlayerInstance(mediaItem.localConfiguration?.customCacheKey)
+                    prepared = player
+                    pendingFadePlayer = player
+                    player.setMediaItem(mediaItem)
+                    if (startPositionMs > 0) player.seekTo(startPositionMs)
+                    player.prepare()
+                    while (isActive && player.playerError == null && player.playbackState != Player.STATE_READY) {
+                        delay(20)
+                    }
+                    if (!isActive) return@launch
+                    if (player.playerError != null) {
+                        Logger.w(PLAYBACK, "crossfade into ${item.mediaId} failed to load, switching directly")
+                        pendingFadePlayer = null
+                        manualFadeJob = null
+                        cleanupPlayerInternal(player)
+                        if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId == item.mediaId) {
+                            loadAndPlayTrackInternal(localCurrentMediaItemIndex, startPositionMs, shouldPlay)
+                        }
+                        return@launch
+                    }
+                    if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != item.mediaId) return@launch
+                    pendingFadePlayer = null
+                    manualFadeJob = null
+                    startCrossfade(index, player, crossfadeDurationMs.toLong())
+                } catch (e: CancellationException) {
+                    if (pendingFadePlayer === prepared) {
+                        pendingFadePlayer = null
+                        prepared?.let { cleanupPlayerInternal(it) }
+                    }
+                    throw e
+                } catch (e: Exception) {
+                    if (pendingFadePlayer === prepared) {
+                        pendingFadePlayer = null
+                        prepared?.let { cleanupPlayerInternal(it) }
+                    }
+                    manualFadeJob = null
+                    Logger.e(TAG, "Manual crossfade error: ${e.message}", e)
+                    if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId == item.mediaId) {
+                        loadAndPlayTrackInternal(localCurrentMediaItemIndex, startPositionMs, shouldPlay)
+                    }
+                }
+            }
+    }
+
+    private fun cancelPendingManualFade() {
+        val job = manualFadeJob
+        manualFadeJob = null
+        job?.cancel()
+        pendingFadePlayer?.let { cleanupPlayerInternal(it) }
+        pendingFadePlayer = null
     }
 
     override fun replaceMediaItem(
