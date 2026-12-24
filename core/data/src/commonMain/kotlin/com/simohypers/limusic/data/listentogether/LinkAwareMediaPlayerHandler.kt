@@ -438,6 +438,9 @@ class LinkAwareMediaPlayerHandler(
     /** True when this phone is a guest in a room, after handing [tracks] to the host. */
     private fun suggestToHost(tracks: List<Track>): Boolean {
         if (!isGuest()) return false
+        // A socket that is down or still coming back cannot carry a suggestion: keep the add on
+        // this phone instead of dropping it behind a toast that says it went through.
+        if (!listenTogether.room.value.isConnected) return false
         listenTogether.suggestTracks(tracks.map { it.toRoomTrack() })
         return true
     }
