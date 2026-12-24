@@ -113,6 +113,7 @@ interface MediaPlayerInterface {
         startPositionMs: Long = 0L,
         reload: Boolean = false,
         playWhenReady: Boolean? = null,
+        crossfade: Boolean = false,
     ) {
         clearMediaItems()
         items.forEach(::addMediaItem)

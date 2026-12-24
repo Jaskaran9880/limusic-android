@@ -1398,6 +1398,7 @@ internal class CrossfadeExoPlayerAdapter(
         startPositionMs: Long,
         reload: Boolean,
         playWhenReady: Boolean?,
+        crossfade: Boolean,
     ) {
         coroutineScope.launch {
             if (currentIndex !in items.indices) return@launch
