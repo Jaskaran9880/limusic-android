@@ -1114,7 +1114,7 @@ internal class MediaServiceHandlerImpl(
         q.startSong(seed, player.contentPosition, radio, stickyShuffle, gen)
         playlistType = PlaylistType.RADIO
         player.albumTrackIds = emptySet()
-        sync(reload = true, playWhenReady = play)
+        sync(reload = true, playWhenReady = play, crossfade = true)
         if (!radio) return
         // The radio playlist itself: a bare next(videoId) answers with the song and a pointer only.
         val page = radioPage(seed.videoId, "RDAMVM${seed.videoId}")
@@ -1143,7 +1143,7 @@ internal class MediaServiceHandlerImpl(
         // Crossfade steps aside between an album's own tracks, which a shuffle no longer plays in order.
         player.albumTrackIds =
             if (data.playlistType == PlaylistType.ALBUM && !q.shuffled) list.mapTo(HashSet()) { it.videoId } else emptySet()
-        sync(reload = true, playWhenReady = play)
+        sync(reload = true, playWhenReady = play, crossfade = true)
         val source = data.playlistId
         val token = data.continuation
         if (source != null && !token.isNullOrEmpty() && !isMix(source)) fill(q.epoch, source, token, data.nextContinuation)
@@ -1548,12 +1548,13 @@ internal class MediaServiceHandlerImpl(
         reload: Boolean = false,
         startPositionMs: Long = 0L,
         playWhenReady: Boolean? = null,
+        crossfade: Boolean = false,
     ) {
         listVersion++
         if (q.items.isEmpty()) {
             player.clearMediaItems()
         } else {
-            player.setQueue(q.items.map { it.media() }, q.current, startPositionMs, reload, playWhenReady)
+            player.setQueue(q.items.map { it.media() }, q.current, startPositionMs, reload, playWhenReady, crossfade)
         }
         publish()
         persist(if (reload) startPositionMs else player.contentPosition)
