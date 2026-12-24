@@ -2516,6 +2516,8 @@ internal class CrossfadeExoPlayerAdapter(
     private fun handleTrackEndInternal() {
         // While casting, track transitions are driven by the receiver queue.
         if (isCastActive) return
+        // A clicked track is still preparing to fade in; let it take over instead of skipping ahead.
+        if (manualFadeJob?.isActive == true) return
         // A crossfade starts before the end (maybeStartCrossfade); reaching it means none did.
         when (internalRepeatMode) {
             PlayerConstants.REPEAT_MODE_ONE -> {
@@ -2657,6 +2659,7 @@ internal class CrossfadeExoPlayerAdapter(
         durMs: Long,
     ) {
         if (!crossfadeEnabled || crossfadeSuppressed || isCrossfading || isCastActive || !player.isPlaying) return
+        if (manualFadeJob?.isActive == true) return
         if (internalRepeatMode == PlayerConstants.REPEAT_MODE_ONE || !hasNextMediaItem()) return
         if (isCurrentTrackVideo() || isNextTrackVideo() || isCurrentTrackLive() || isNextTrackLive() || isWithinAlbum()) return
         val speed = internalPlaybackSpeed.coerceAtLeast(0.1f)
@@ -2745,6 +2748,7 @@ internal class CrossfadeExoPlayerAdapter(
      * gone and the ramp writes no further volume.
      */
     private fun cancelFade() {
+        cancelPendingManualFade()
         if (fadingOutPlayer == null) return
         crossfadeJob?.cancel()
         finishFade()
