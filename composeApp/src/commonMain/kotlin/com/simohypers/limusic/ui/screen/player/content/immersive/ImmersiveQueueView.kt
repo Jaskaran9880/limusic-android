@@ -83,6 +83,7 @@ import multiplatform.network.cmptoast.showToast
 import org.jetbrains.compose.resources.stringResource
 import org.koin.compose.koinInject
 import limusic.composeapp.generated.resources.Res
+import limusic.composeapp.generated.resources.clear_queue
 import limusic.composeapp.generated.resources.continue_playing
 import limusic.composeapp.generated.resources.endless_queue
 import limusic.composeapp.generated.resources.now_playing
@@ -175,12 +176,15 @@ internal fun ImmersiveQueueView(
             activePillContent = activePillContent,
             modifier = Modifier.padding(top = 4.dp, bottom = if (state.isShort) 8.dp else 20.dp),
         )
+        // Only manual adds (Play next / Add to queue): autoplay/radio filler is not the user's to clear.
+        val hasQueued = upcoming.any { it.value.queued || it.value.queuedEnd }
         ImmersiveContinuePlayingHeader(
             state = state,
             dataStoreManager = dataStoreManager,
             typography = typography,
             activePillContainer = activePillContainer,
             activePillContent = activePillContent,
+            onClearQueue = if (canEdit && hasQueued) ({ musicServiceHandler.clearQueued() }) else null,
             modifier = Modifier.padding(bottom = 8.dp),
         )
 
@@ -449,6 +453,7 @@ private fun ImmersiveContinuePlayingHeader(
     typography: ImmersiveTypography,
     activePillContainer: Color,
     activePillContent: Color,
+    onClearQueue: (() -> Unit)?,
     modifier: Modifier = Modifier,
 ) {
     val coroutineScope = rememberCoroutineScope()
@@ -479,6 +484,19 @@ private fun ImmersiveContinuePlayingHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+            }
+            // Takes away only what Play next / Add to queue put there; shown while there is any.
+            if (onClearQueue != null) {
+                Text(
+                    text = stringResource(Res.string.clear_queue),
+                    style = typography.queueSectionSubtitle,
+                    modifier =
+                        Modifier
+                            .padding(end = 10.dp)
+                            .clip(rounded(8.dp))
+                            .clickable(onClick = onClearQueue)
+                            .padding(horizontal = 6.dp, vertical = 4.dp),
+                )
             }
             // The switch needs its own label, exactly like the queue sheet's — unlabelled it
             // reads as a mystery toggle.
