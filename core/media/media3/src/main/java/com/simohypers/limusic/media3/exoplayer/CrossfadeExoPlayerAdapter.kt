@@ -1409,8 +1409,30 @@ internal class CrossfadeExoPlayerAdapter(
     ) {
         coroutineScope.launch {
             if (currentIndex !in items.indices) return@launch
-            val playingId = playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId
+            val playingItem = playlist.getOrNull(localCurrentMediaItemIndex)
+            val playingId = playingItem?.mediaId
             val nextId = playlist.getOrNull(getNextMediaItemIndex())?.mediaId
+            val incoming = items[currentIndex]
+            // Radio hydration can arrive while a clicked song is still preparing to fade in.
+            if (manualFadeJob?.isActive == true &&
+                !reload &&
+                currentIndex == localCurrentMediaItemIndex &&
+                incoming.mediaId == playingId
+            ) {
+                playlist.clear()
+                playlist.addAll(items)
+                if (internalShuffleModeEnabled) createShuffleOrder()
+                notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
+                return@launch
+            }
+            val shouldPlay = playWhenReady ?: internalPlayWhenReady
+            val fade =
+                crossfade &&
+                    reload &&
+                    shouldPlay &&
+                    playingItem != null &&
+                    canManualCrossfade(playingItem, incoming)
+            cancelPendingManualFade()
             playlist.clear()
             playlist.addAll(items)
             localCurrentMediaItemIndex = currentIndex
@@ -1422,7 +1444,14 @@ internal class CrossfadeExoPlayerAdapter(
                 resumeOnVolumeUp = false
             }
             notifyTimelineChanged("TIMELINE_CHANGE_REASON_PLAYLIST_CHANGED")
-            if (reload || items[currentIndex].mediaId != playingId) {
+            if (fade) {
+                // The tapped song fades in over the one still playing, once it is ready.
+                cancelFade()
+                currentLoadJob?.cancel()
+                cancelPrecaching()
+                clearPrecacheExceptCurrentInternal()
+                startManualCrossfade(currentIndex, startPositionMs, shouldPlay)
+            } else if (reload || incoming.mediaId != playingId) {
                 loadAndPlayTrackInternal(currentIndex, startPositionMs, internalPlayWhenReady)
             } else if (playlist.getOrNull(getNextMediaItemIndex())?.mediaId != nextId) {
                 // Same track playing, a different one up next: precache that instead.
