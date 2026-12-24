@@ -296,6 +296,7 @@
     <string name="video_quality">Video quality</string>
     <string name="add_to_queue">Add to queue</string>
     <string name="added_to_queue">Added to queue</string>
+    <string name="suggested_to_host">Suggested to host</string>
     <string name="youtube_account">YouTube Account</string>
     <string name="equalizer">Equalizer</string>
     <string name="equalizer_description">Shape the sound with a ten-band curve</string>
