@@ -17,6 +17,7 @@ import com.simohypers.limusic.domain.mediaservice.handler.PlaylistType
 import com.simohypers.limusic.domain.mediaservice.handler.QueueData
 import com.simohypers.limusic.domain.mediaservice.handler.SleepTimerState
 import com.simohypers.limusic.domain.repository.ArtistRepository
+import com.simohypers.limusic.domain.repository.ListenTogetherRepository
 import com.simohypers.limusic.domain.repository.LocalPlaylistRepository
 import com.simohypers.limusic.domain.repository.PlaylistRepository
 import com.simohypers.limusic.domain.repository.SongRepository
@@ -56,6 +57,7 @@ import limusic.composeapp.generated.resources.removed_download
 import limusic.composeapp.generated.resources.removed_from_YouTube_playlist
 import limusic.composeapp.generated.resources.share_url
 import limusic.composeapp.generated.resources.sleep_timer_off_done
+import limusic.composeapp.generated.resources.suggested_to_host
 import limusic.composeapp.generated.resources.youtube_write_failed
 
 class NowPlayingBottomSheetViewModel(
@@ -66,6 +68,11 @@ class NowPlayingBottomSheetViewModel(
 ) : BaseViewModel() {
     private val downloadUtils: DownloadHandler by inject()
     private val artistRepository: ArtistRepository by inject()
+    private val listenTogether: ListenTogetherRepository by inject()
+
+    /** A connected Listen Together guest's Play next / Add to queue goes to the host as a suggestion. */
+    private fun queueGoesToHost(): Boolean =
+        listenTogether.room.value.let { it.inRoom && it.isConnected && !it.isHost }
     private val _uiState: MutableStateFlow<NowPlayingBottomSheetUIState> =
         MutableStateFlow(
             NowPlayingBottomSheetUIState(
@@ -148,22 +155,23 @@ class NowPlayingBottomSheetViewModel(
 
     fun setSongEntity(songEntity: SongEntity?) {
         val songOrNowPlaying = songEntity ?: (mediaPlayerHandler.nowPlayingState.value.songEntity ?: return)
+        // The menu's actions read the song from here, so the row changes with the sheet: a sheet
+        // that kept the previous song until the database answered showed (and queued) that song.
+        getSongAsFlow?.cancel()
+        _uiState.update { state ->
+            state.copy(songUIState = songOrNowPlaying.toSongUIState())
+        }
         viewModelScope.launch {
             songOrNowPlaying.videoId.let {
-                _uiState.update { state ->
-                    state.copy(
-                        songUIState =
-                            state.songUIState.copy(
-                                isAddedToYouTubeLiked = false,
-                            ),
-                    )
-                }
                 songRepository.getSongById(it).lastOrNull().let { song ->
-                    if (song != null) {
-                        getSongEntityFlow(videoId = song.videoId)
-                    } else {
-                        songRepository.insertSong(songOrNowPlaying).singleOrNull()?.let {
-                            getSongEntityFlow(videoId = songOrNowPlaying.videoId)
+                    // A slower lookup for a sheet that has since moved on must not take it over.
+                    if (_uiState.value.songUIState.videoId == it) {
+                        if (song != null) {
+                            getSongEntityFlow(videoId = song.videoId)
+                        } else {
+                            songRepository.insertSong(songOrNowPlaying).singleOrNull()?.let {
+                                getSongEntityFlow(videoId = songOrNowPlaying.videoId)
+                            }
                         }
                     }
                 }
@@ -173,6 +181,21 @@ class NowPlayingBottomSheetViewModel(
             }
         }
     }
+
+    private fun SongEntity.toSongUIState() =
+        NowPlayingBottomSheetUIState.SongUIState(
+            videoId = videoId,
+            title = title,
+            listArtists =
+                artistName?.mapIndexed { i, name ->
+                    Artist(name = name, id = artistId?.getOrNull(i) ?: "")
+                } ?: emptyList(),
+            thumbnails = thumbnails,
+            liked = liked,
+            disliked = likeStatus == "DISLIKE",
+            downloadState = downloadState,
+            album = albumName?.takeIf { it.isNotEmpty() }?.let { name -> Album(name = name, id = albumId ?: "") },
+        )
 
     private fun getSongEntityFlow(videoId: String) {
         getSongAsFlow?.cancel()
@@ -326,13 +349,13 @@ class NowPlayingBottomSheetViewModel(
                 is NowPlayingBottomSheetUIEvent.PlayNext -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
                     mediaPlayerHandler.playNext(listOf(songEntity.toTrack()))
-                    makeToast(getString(Res.string.play_next))
+                    makeToast(getString(if (queueGoesToHost()) Res.string.suggested_to_host else Res.string.play_next))
                 }
 
                 is NowPlayingBottomSheetUIEvent.AddToQueue -> {
                     val songEntity = songRepository.getSongById(songUIState.videoId).singleOrNull() ?: return@launch
                     mediaPlayerHandler.addToQueue(listOf(songEntity.toTrack()))
-                    makeToast(getString(Res.string.added_to_queue))
+                    makeToast(getString(if (queueGoesToHost()) Res.string.suggested_to_host else Res.string.added_to_queue))
                 }
 
                 is NowPlayingBottomSheetUIEvent.SetSleepTimer -> {
