@@ -423,6 +423,19 @@ class QueueStateTest {
         assertEquals(listOf("clicked", "mine", "later", "r1", "r2"), ids(q.items))
     }
 
+    // The radio hydrated behind a clicked song is filler too: an add goes ahead of it, where the
+    // queue list shows it, not after the whole radio page the user would have to scroll to.
+    @Test
+    fun addToQueueLandsAheadOfASongRadiosFiller() {
+        val q = queue(song("old"))
+        q.startSong(song("seed"), positionMs = 0, radio = true, sticky = false, gen = 1)
+        q.absorbSongRadio(listOf(song("seed"), song("r1"), song("r2"), song("r3")), whole = false)
+        assertTrue(q.radio)
+        q.insertQueued(listOf(song("later")), next = false, from = null, dedupe = false, whole = false)
+        assertEquals(listOf("seed", "later", "r1", "r2", "r3"), ids(q.items))
+        assertTrue(q.items[1].queuedEnd)
+    }
+
     @Test
     fun aPlaylistPutsPlayNextAfterTheClickedTrackAndAddsAtTheEnd() {
         val q = queue(song("x"), queued("next"), added("tail"))
