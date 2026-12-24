@@ -31,7 +31,9 @@ plugins {
 }
 
 android {
-    val abis = arrayOf("armeabi-v7a", "arm64-v8a", "x86_64")
+    // Never split the other ABIs: the main APK is arm64-v8a and the universal APK (built from
+    // defaultConfig.ndk.abiFilters) is the fallback for other phones.
+    val abis = arrayOf("arm64-v8a")
 
     namespace = "com.simohypers.limusic"
     compileSdk = 37
