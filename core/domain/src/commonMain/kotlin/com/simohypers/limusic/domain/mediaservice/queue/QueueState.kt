@@ -180,7 +180,9 @@ fun QueueState.startSong(
     current = 0
     radioSeed = null
     sourceId = null
-    this.radio = false
+    // The radio hydrated behind the song is YouTube's filler like any other radio: Add to queue
+    // goes ahead of it ([enqueueAt]), not to the bottom of a list the user never reaches.
+    this.radio = radio
     hydrating = if (radio) gen else null
     shuffleOrig = if (sticky && wasShuffled) items.toMutableList() else null
 }
