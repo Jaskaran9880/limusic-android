@@ -2,9 +2,9 @@
 
 <img src="./assets/banner.webp" alt="Limusic Banner" width="100%">
 
-# Limusic for Android
+# Limusic for Android — Enhanced Fork
 
-**A native Android YouTube Music client. Kotlin + Jetpack Compose, ad-free.**
+**A native Android YouTube Music client with more features by Jaskaran9880. Kotlin + Jetpack Compose, ad-free.**
 
 <p align="center">
   <a href="https://github.com/Jaskaran9880/limusic-android/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/Jaskaran9880/limusic-android?display_name=release&style=for-the-badge&color=a10935"></a>
