@@ -7,8 +7,8 @@
 **A native Android YouTube Music client. Kotlin + Jetpack Compose, ad-free.**
 
 <p align="center">
-  <a href="https://github.com/SimoHypers/limusic-android/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/SimoHypers/limusic-android?display_name=release&style=for-the-badge&color=a10935"></a>
-  <img alt="License" src="https://img.shields.io/github/license/SimoHypers/limusic-android?style=for-the-badge&color=1881cc">
+  <a href="https://github.com/Jaskaran9880/limusic-android/releases/latest"><img alt="GitHub Release" src="https://img.shields.io/github/v/release/Jaskaran9880/limusic-android?display_name=release&style=for-the-badge&color=a10935"></a>
+  <img alt="License" src="https://img.shields.io/github/license/Jaskaran9880/limusic-android?style=for-the-badge&color=1881cc">
   <a href="https://limusic.app"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-limusic-e5486e?style=for-the-badge"></a>
   <a href="https://discord.gg/jWWydPV3FF"><img alt="Discord" src="https://img.shields.io/badge/DISCORD-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
   <a href="https://ko-fi.com/simohypers"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/KO--FI-support-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white"></a>
@@ -24,6 +24,21 @@ in the audio. It started as a fork of [SimpMusic](https://github.com/maxrave-dev
 maxrave-dev and its contributors, cut down and rebuilt to work like the desktop app.
 
 </div>
+
+---
+
+## About this fork
+
+**Personal enhanced build by [Jaskaranpreet Singh (Jaskaran9880)](https://github.com/Jaskaran9880)**, based on [SimoHypers/limusic-android](https://github.com/SimoHypers/limusic-android).
+
+Extra features in this build:
+
+- **Manual tap-to-crossfade** when crossfade is enabled: tap another song while one is playing and it fades in (up to 2 seconds), with guards for video/live tracks, casting, Listen Together, same song and album skip.
+- **Queue fixes**: Clear queue button, Play next/add-to-queue lands ahead of radio filler, and Listen Together guests keep queue additions local when disconnected.
+- **Fork identity and links**: About author, bug report and feature request links point to this repository; self-updates come from this fork's GitHub Releases.
+- **Release packaging**: signed releases ship as `arm64-v8a` (main) and `universal` (fallback) APKs only.
+
+All original work and credit belong to [SimoHypers](https://github.com/SimoHypers) and contributors. This project remains licensed under GPL-3.0.
 
 ---
 
