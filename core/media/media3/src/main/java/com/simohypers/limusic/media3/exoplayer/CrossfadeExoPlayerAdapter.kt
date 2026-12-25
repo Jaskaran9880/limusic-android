@@ -1515,7 +1515,7 @@ internal class CrossfadeExoPlayerAdapter(
                     if (playlist.getOrNull(localCurrentMediaItemIndex)?.mediaId != item.mediaId) return@launch
                     pendingFadePlayer = null
                     manualFadeJob = null
-                    startCrossfade(index, player, crossfadeDurationMs.toLong())
+                    startCrossfade(index, player, minOf(crossfadeDurationMs.toLong(), MANUAL_CROSSFADE_MAX_MS))
                 } catch (e: CancellationException) {
                     if (pendingFadePlayer === prepared) {
                         pendingFadePlayer = null
@@ -2757,6 +2757,9 @@ internal class CrossfadeExoPlayerAdapter(
     companion object {
         /** How often a fade retouches both volumes, as on desktop. */
         private const val FADE_STEP_MS = 50L
+
+        /** Manual taps keep the configured fade length up to this cap. */
+        private const val MANUAL_CROSSFADE_MAX_MS = 2_000L
     }
 
     // ========== Internal: Position Updates ==========
