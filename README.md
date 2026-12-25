@@ -11,7 +11,7 @@
   <img alt="License" src="https://img.shields.io/github/license/Jaskaran9880/limusic-android?style=for-the-badge&color=1881cc">
   <a href="https://limusic.app"><img alt="Website" src="https://img.shields.io/badge/WEBSITE-limusic-e5486e?style=for-the-badge"></a>
   <a href="https://discord.gg/jWWydPV3FF"><img alt="Discord" src="https://img.shields.io/badge/DISCORD-join-5865F2?style=for-the-badge&logo=discord&logoColor=white"></a>
-  <a href="https://ko-fi.com/simohypers"><img alt="Support on Ko-fi" src="https://img.shields.io/badge/KO--FI-support-ff5e5b?style=for-the-badge&logo=kofi&logoColor=white"></a>
+  <a href="https://github.com/Jaskaran9880/limusic-android/issues"><img alt="Issues" src="https://img.shields.io/github/issues/Jaskaran9880/limusic-android?style=for-the-badge&logo=github&color=blue"></a>
   <br>
   <img alt="Android 8.0+" src="https://img.shields.io/badge/Android_8.0+-3DDC84?style=for-the-badge&logo=android&logoColor=white">
   <img alt="Kotlin" src="https://img.shields.io/badge/Kotlin-7F52FF?style=for-the-badge&logo=kotlin&logoColor=white">
@@ -96,23 +96,22 @@ All original work and credit belong to [SimoHypers](https://github.com/SimoHyper
 <h2 align="center">Download & Install</h2>
 
 <p align="center">
-  <a href="https://github.com/SimoHypers/limusic-android/releases/latest">
+  <a href="https://github.com/Jaskaran9880/limusic-android/releases/latest">
     <img src="https://img.shields.io/badge/GitHub_Releases-100000?style=for-the-badge&logo=github&logoColor=white" height="40">
   </a>
 </p>
 
 | File | For | Size |
 |---|---|---|
-| `-arm64-v8a.apk` | Nearly every phone from the last ten years. Pick this one if unsure | ~23 MB |
-| `-armeabi-v7a.apk` | Older 32-bit phones | ~23 MB |
-| `-x86_64.apk` | Emulators and Chromebooks | ~25 MB |
-| `-universal.apk` | Any of the above, at twice the size | ~49 MB |
+| `limusic-arm64-v8a.apk` | Main build: nearly every phone from the last ten years. Pick this one if unsure | ~26 MB |
+| `limusic-universal.apk` | Fallback: other phones and emulators, at about twice the size | ~52 MB |
 
-Needs Android 8.0 or newer. Android asks once for permission to install apps from your browser or
-file manager. After that Limusic updates itself: a banner (and a notification, if you want one)
-says when a new version is out, and Update downloads and installs it. Your library, downloads and
-sign-in stay. To get release candidates a few days early, turn on **Beta versions** in
-**Settings -> About**.
+Needs Android 8.0 or newer. This fork ships only the `arm64-v8a` main APK and the universal
+fallback APK. Android asks once for permission to install apps from your browser or file manager.
+After that Limusic updates itself from this repository's GitHub Releases: a banner (and a
+notification, if you want one) says when a new version is out, and Update downloads and installs
+it. Your library, downloads and sign-in stay. To get release candidates a few days early, turn on
+**Beta versions** in **Settings -> About**.
 
 ---
 
@@ -228,11 +227,11 @@ holding `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 
 ## Star History
 
-<a href="https://www.star-history.com/?repos=simohypers%2Flimusic-android&type=date&legend=top-left">
+<a href="https://www.star-history.com/?repos=Jaskaran9880%2Flimusic-android&type=date&legend=top-left">
  <picture>
-   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=simohypers/limusic-android&type=date&theme=dark&legend=top-left" />
-   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=simohypers/limusic-android&type=date&legend=top-left" />
-   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=simohypers/limusic-android&type=date&legend=top-left" />
+   <source media="(prefers-color-scheme: dark)" srcset="https://api.star-history.com/chart?repos=Jaskaran9880/limusic-android&type=date&theme=dark&legend=top-left" />
+   <source media="(prefers-color-scheme: light)" srcset="https://api.star-history.com/chart?repos=Jaskaran9880/limusic-android&type=date&legend=top-left" />
+   <img alt="Star History Chart" src="https://api.star-history.com/chart?repos=Jaskaran9880/limusic-android&type=date&legend=top-left" />
  </picture>
 </a>
 
@@ -240,13 +239,19 @@ holding `storeFile`, `storePassword`, `keyAlias` and `keyPassword`.
 
 ## Support
 
-Limusic is free and stays free. If it earned a coffee,
+This personal enhanced build is maintained by
+[Jaskaran9880](https://github.com/Jaskaran9880). For bugs or feature requests in this fork, open an
+issue in [this repository's issue tracker](https://github.com/Jaskaran9880/limusic-android/issues).
+
+Limusic is free and stays free. If you want to support the original project's author,
 [ko-fi.com/simohypers](https://ko-fi.com/simohypers) is where to leave one.
 
 ---
 
 ## Credits
 
+- [Limusic](https://github.com/SimoHypers/limusic-android) by SimoHypers and its contributors:
+  the Android app this enhanced fork is based on
 - [SimpMusic](https://github.com/maxrave-dev/SimpMusic) by maxrave-dev and its
   contributors: the app this one grew from, and most of its code
 - [NewPipe](https://github.com/TeamNewPipe/NewPipe): the PoToken minter, ported to this app
